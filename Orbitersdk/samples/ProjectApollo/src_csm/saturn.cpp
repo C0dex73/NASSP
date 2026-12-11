@@ -33,6 +33,7 @@
 #include "soundlib.h"
 #include "resource.h"
 #include "nasspdefs.h"
+#include "nassp_keys.h"
 #include "nasspsound.h"
 #include "nassputils.h"
 
@@ -3687,9 +3688,9 @@ int Saturn::clbkConsumeDirectKey(char *kstate)
 	// Only override these keys if the user is holding no modifier keys, Alt only, or Ctrl + Alt.
 	if (GetAttitudeMode() == ATTITUDEMODE::ATTMODE_ROT && !(KEYMOD_CONTROL(kstate) && !KEYMOD_ALT(kstate)) && !KEYMOD_SHIFT(kstate)) {
 		// Possible deflection amounts are:
-		// No key modifiers: 10.5° (max proportional rate, but not hardover)
-		// Alt: 11.5° (full deflection, triggering direct switches)
-		// Ctrl + Alt: 1.51° (triggering breakout switches)
+		// No key modifiers: 10.5ï¿½ (max proportional rate, but not hardover)
+		// Alt: 11.5ï¿½ (full deflection, triggering direct switches)
+		// Ctrl + Alt: 1.51ï¿½ (triggering breakout switches)
 		double deflectionDegrees = KEYMOD_ALT(kstate) ? KEYMOD_CONTROL(kstate) ? 1.51 : 11.5 : 10.5;
 		double deflectionPercent = deflectionDegrees / 11.5;
 
@@ -3724,148 +3725,86 @@ int Saturn::clbkConsumeBufferedKey(DWORD key, bool down, char *kstate) {
 
 	if (enableVESIM) vesim.clbkConsumeBufferedKey(key, down, kstate);
 
+	NASSPKeyMap &km = NASSPKeyMap::Get();
+	km.EnsureLoaded();
+
 	// Help key for CueCard Arrows
-	if (KEYMOD_LCONTROL(kstate)) {
+	if (km.Match(NK_TOGGLE_CUECARDS, key, kstate)) {
 		if (down) {
-			switch (key) {
-			case OAPI_KEY_H:
-				if (InVC && oapiCameraInternal())
-				{
-					if (ViewCueCardArrows == true) {
-						ViewCueCardArrows = false;
-					}
-					else {
-						ViewCueCardArrows = true;
-					}
-					return 1;
+			if (InVC && oapiCameraInternal())
+			{
+				if (ViewCueCardArrows == true) {
+					ViewCueCardArrows = false;
 				}
+				else {
+					ViewCueCardArrows = true;
+				}
+				return 1;
 			}
 		}
 	}
 
-	if (KEYMOD_SHIFT(kstate) && !KEYMOD_CONTROL(kstate) && !KEYMOD_ALT(kstate)){
-		// Do DSKY stuff
+	// DSKY / minimum impulse (default: SHIFT+key)
+	{
 		DSKYPushSwitch* dskyKeyChanged = nullptr;
-		switch (key) {
-			case OAPI_KEY_DECIMAL:
-				dskyKeyChanged = &DskySwitchClear;
-				break;
-			case OAPI_KEY_PRIOR:
-				dskyKeyChanged = &DskySwitchReset;
-				break;
-			case OAPI_KEY_HOME:
-				dskyKeyChanged = &DskySwitchKeyRel;
-				break;
-			case OAPI_KEY_NUMPADENTER:
-				dskyKeyChanged = &DskySwitchEnter;
-				break;
-			case OAPI_KEY_DIVIDE:
-				dskyKeyChanged = &DskySwitchVerb;
-				break;
-			case OAPI_KEY_MULTIPLY:
-				dskyKeyChanged = &DskySwitchNoun;
-				break;
-			case OAPI_KEY_ADD:
-				dskyKeyChanged = &DskySwitchPlus;
-				break;
-			case OAPI_KEY_SUBTRACT:
-				dskyKeyChanged = &DskySwitchMinus;
-				break;
-			case OAPI_KEY_END:
-				dskyKeyChanged = &DskySwitchProceed;
-				break;
-			case OAPI_KEY_NUMPAD1:
-				dskyKeyChanged = &DskySwitchOne;
-				break;
-			case OAPI_KEY_NUMPAD2:
-				dskyKeyChanged = &DskySwitchTwo;
-				break;
-			case OAPI_KEY_NUMPAD3:
-				dskyKeyChanged = &DskySwitchThree;
-				break;
-			case OAPI_KEY_NUMPAD4:
-				dskyKeyChanged = &DskySwitchFour;
-				break;
-			case OAPI_KEY_NUMPAD5:
-				dskyKeyChanged = &DskySwitchFive;
-				break;
-			case OAPI_KEY_NUMPAD6:
-				dskyKeyChanged = &DskySwitchSix;
-				break;
-			case OAPI_KEY_NUMPAD7:
-				dskyKeyChanged = &DskySwitchSeven;
-				break;
-			case OAPI_KEY_NUMPAD8:
-				dskyKeyChanged = &DskySwitchEight;
-				break;
-			case OAPI_KEY_NUMPAD9:
-				dskyKeyChanged = &DskySwitchNine;
-				break;
-			case OAPI_KEY_NUMPAD0:
-				dskyKeyChanged = &DskySwitchZero;
-				break;
-			case OAPI_KEY_W: // Minimum impulse controller, pitch down
-				agc.SetInputChannelBit(032, MinusPitchMinImpulse, down ? 1 : 0);
-				break;
-			case OAPI_KEY_S: // Minimum impulse controller, pitch up
-				agc.SetInputChannelBit(032, PlusPitchMinImpulse, down ? 1 : 0);
-				break;
-			case OAPI_KEY_A: // Minimum impulse controller, yaw left
-				agc.SetInputChannelBit(032, MinusYawMinimumImpulse, down ? 1 : 0);
-				break;
-			case OAPI_KEY_D: // Minimum impulse controller, yaw right
-				agc.SetInputChannelBit(032, PlusYawMinimumImpulse, down ? 1 : 0);
-				break;
-			case OAPI_KEY_Q: // Minimum impulse controller, roll left
-				agc.SetInputChannelBit(032, MinusRollMinimumImpulse, down ? 1 : 0);
-				break;
-			case OAPI_KEY_E: // Minimum impulse controller, roll right
-				agc.SetInputChannelBit(032, PlusRollMinimumImpulse, down ? 1 : 0);
-				break;
+		if (km.Match(NK_DSKY_CLR, key, kstate)) dskyKeyChanged = &DskySwitchClear;
+		else if (km.Match(NK_DSKY_RSET, key, kstate)) dskyKeyChanged = &DskySwitchReset;
+		else if (km.Match(NK_DSKY_KEYREL, key, kstate)) dskyKeyChanged = &DskySwitchKeyRel;
+		else if (km.Match(NK_DSKY_ENTR, key, kstate)) dskyKeyChanged = &DskySwitchEnter;
+		else if (km.Match(NK_DSKY_VERB, key, kstate)) dskyKeyChanged = &DskySwitchVerb;
+		else if (km.Match(NK_DSKY_NOUN, key, kstate)) dskyKeyChanged = &DskySwitchNoun;
+		else if (km.Match(NK_DSKY_PLUS, key, kstate)) dskyKeyChanged = &DskySwitchPlus;
+		else if (km.Match(NK_DSKY_MINUS, key, kstate)) dskyKeyChanged = &DskySwitchMinus;
+		else if (km.Match(NK_DSKY_PRO, key, kstate)) dskyKeyChanged = &DskySwitchProceed;
+		else if (km.Match(NK_DSKY_1, key, kstate)) dskyKeyChanged = &DskySwitchOne;
+		else if (km.Match(NK_DSKY_2, key, kstate)) dskyKeyChanged = &DskySwitchTwo;
+		else if (km.Match(NK_DSKY_3, key, kstate)) dskyKeyChanged = &DskySwitchThree;
+		else if (km.Match(NK_DSKY_4, key, kstate)) dskyKeyChanged = &DskySwitchFour;
+		else if (km.Match(NK_DSKY_5, key, kstate)) dskyKeyChanged = &DskySwitchFive;
+		else if (km.Match(NK_DSKY_6, key, kstate)) dskyKeyChanged = &DskySwitchSix;
+		else if (km.Match(NK_DSKY_7, key, kstate)) dskyKeyChanged = &DskySwitchSeven;
+		else if (km.Match(NK_DSKY_8, key, kstate)) dskyKeyChanged = &DskySwitchEight;
+		else if (km.Match(NK_DSKY_9, key, kstate)) dskyKeyChanged = &DskySwitchNine;
+		else if (km.Match(NK_DSKY_0, key, kstate)) dskyKeyChanged = &DskySwitchZero;
+		else if (km.Match(NK_CSM_MINIMP_PITCH_DOWN, key, kstate)) agc.SetInputChannelBit(032, MinusPitchMinImpulse, down ? 1 : 0);
+		else if (km.Match(NK_CSM_MINIMP_PITCH_UP, key, kstate)) agc.SetInputChannelBit(032, PlusPitchMinImpulse, down ? 1 : 0);
+		else if (km.Match(NK_CSM_MINIMP_YAW_LEFT, key, kstate)) agc.SetInputChannelBit(032, MinusYawMinimumImpulse, down ? 1 : 0);
+		else if (km.Match(NK_CSM_MINIMP_YAW_RIGHT, key, kstate)) agc.SetInputChannelBit(032, PlusYawMinimumImpulse, down ? 1 : 0);
+		else if (km.Match(NK_CSM_MINIMP_ROLL_LEFT, key, kstate)) agc.SetInputChannelBit(032, MinusRollMinimumImpulse, down ? 1 : 0);
+		else if (km.Match(NK_CSM_MINIMP_ROLL_RIGHT, key, kstate)) agc.SetInputChannelBit(032, PlusRollMinimumImpulse, down ? 1 : 0);
+		else if (km.Match(NK_CSM_KILL_ROTATION, key, kstate)) {
+			if (down) { SetAngularVel(_V(0, 0, 0)); }
+			return 0;
+		}
+		else {
+			goto not_dsky_block;
 		}
 
-		// Direction-specific code, handle DSKY key presses if any.
-		if (down) {
-			// KEY DOWN
-			if (dskyKeyChanged != nullptr) {
+		if (dskyKeyChanged != nullptr) {
+			if (down) {
 				dskyKeyChanged->SetHeld(true);
 				dskyKeyChanged->SetState(PUSHBUTTON_PUSHED);
-			}
-
-			switch (key) {
-			case OAPI_KEY_K:
-				//kill rotation
-				SetAngularVel(_V(0, 0, 0));
-				break;
-			}
-		} else {
-			// KEY UP
-			if (dskyKeyChanged != nullptr) {
-				// Doing SwitchTo instead of SetState prevents a second click on key up.
+			} else {
 				dskyKeyChanged->SetHeld(false);
 				dskyKeyChanged->SwitchTo(PUSHBUTTON_UNPUSHED);
 			}
 		}
 		return 0;
 	}
+not_dsky_block:
 
-	if (!KEYMOD_SHIFT(kstate) && KEYMOD_CONTROL(kstate) && KEYMOD_ALT(kstate))
+	if (km.Match(NK_QUICKSAVE, key, kstate))
 	{
 		if (down) {
-			switch (key) {
-			case OAPI_KEY_S:
-				QuicksaveScenario();
-				break;
-			}
+			QuicksaveScenario();
 		}
 	}
 
 	if (KEYMOD_CONTROL(kstate)) {
-		switch (key) {
-			case OAPI_KEY_D:
-				// Orbiter undocking messes with our undocking system. We consume the keybind here to block it.
-				// This won't work if the user has changed this keybind. Unfortunately Orbiter does not export the keymap through the API (yet). :(
-				return 1;
+		if (key == km.Key(NK_BLOCK_ORBITER_UNDOCK)) {
+			// Orbiter undocking messes with our undocking system. We consume the keybind here to block it.
+			// This won't work if the user has changed this keybind. Unfortunately Orbiter does not export the keymap through the API (yet). :(
+			return 1;
 		}
 		return 0;
 	}
@@ -3873,27 +3812,26 @@ int Saturn::clbkConsumeBufferedKey(DWORD key, bool down, char *kstate) {
 	if (KEYMOD_ALT(kstate))
 	{
 		if (down) {
-			switch (key) {
-			case OAPI_KEY_R:
+			if (km.Match(NK_CSM_RECOVERY, key, kstate)) {
 				if (stage == CM_ENTRY_STAGE_SEVEN && SideHatch.IsOpen()) {
 					bRecovery = true;
 				}
 				return 1;
-			case OAPI_KEY_O:
+			}
+			if (km.Match(NK_ORDEAL_SLEW_UP, key, kstate)) {
 				if (ordealState.Closed()) {
 					ORDEALSlewSwitch.SwitchTo(THREEPOSSWITCH_UP, true);
 				}
 				return 1;
-			case OAPI_KEY_L:
+			}
+			if (km.Match(NK_ORDEAL_SLEW_DOWN, key, kstate)) {
 				if (ordealState.Closed()) {
 					ORDEALSlewSwitch.SwitchTo(THREEPOSSWITCH_DOWN, true);
 				}
 				return 1;
 			}
 		} else {
-			switch (key) {
-			case OAPI_KEY_O:
-			case OAPI_KEY_L:
+			if (km.Match(NK_ORDEAL_SLEW_UP, key, kstate) || km.Match(NK_ORDEAL_SLEW_DOWN, key, kstate)) {
 				ORDEALSlewSwitch.SwitchTo(THREEPOSSWITCH_CENTER, true);
 			}
 		}
@@ -3902,69 +3840,36 @@ int Saturn::clbkConsumeBufferedKey(DWORD key, bool down, char *kstate) {
 
 	// OPTICS CONTROL
 	if(down){
-		switch(key){
-			case OAPI_KEY_W: // Optics Up
-				optics.OpticsManualMovement |= 0x01; 
-				return 1;
-			case OAPI_KEY_S: // Optics Down
-				optics.OpticsManualMovement |= 0x02; 
-				return 1;
-			case OAPI_KEY_A: // Optics Left
-				optics.OpticsManualMovement |= 0x04; 
-				return 1;
-			case OAPI_KEY_D: // Optics Right
-				optics.OpticsManualMovement |= 0x08; 
-				return 1;
-			case OAPI_KEY_Q: // Optics Mark
-				agc.SetInputChannelBit(016, Mark,1);
-				return 1;
-			case OAPI_KEY_E: // Optics Mark Reject
-				agc.SetInputChannelBit(016, MarkReject,1);
-				return 1;
-			case OAPI_KEY_V: // Change Sextant View Mode to DualView
-				optics.SextDualView = !optics.SextDualView;
-				return 1;
-			case OAPI_KEY_MINUS:
-				MoveTHC(true);
-				return 1;
-			case OAPI_KEY_EQUALS:
-				MoveTHC(false);
-				return 1;
-			case OAPI_KEY_MULTIPLY:
-				dVThrust1Switch.SetState(0);
-				dVThrust1Switch.Guard();
-				dVThrust2Switch.SetState(0);
-				dVThrust2Switch.Guard();
-				return 1;
+		if (km.Match(NK_CSM_OPTICS_UP, key, kstate)) { optics.OpticsManualMovement |= 0x01; return 1; }
+		if (km.Match(NK_CSM_OPTICS_DOWN, key, kstate)) { optics.OpticsManualMovement |= 0x02; return 1; }
+		if (km.Match(NK_CSM_OPTICS_LEFT, key, kstate)) { optics.OpticsManualMovement |= 0x04; return 1; }
+		if (km.Match(NK_CSM_OPTICS_RIGHT, key, kstate)) { optics.OpticsManualMovement |= 0x08; return 1; }
+		if (km.Match(NK_CSM_OPTICS_MARK, key, kstate)) { agc.SetInputChannelBit(016, Mark,1); return 1; }
+		if (km.Match(NK_CSM_OPTICS_MARK_REJECT, key, kstate)) { agc.SetInputChannelBit(016, MarkReject,1); return 1; }
+		if (km.Match(NK_CSM_SEXTANT_DUALVIEW, key, kstate)) { optics.SextDualView = !optics.SextDualView; return 1; }
+		if (km.Match(NK_CSM_THC_MOVE_IN, key, kstate)) { MoveTHC(true); return 1; }
+		if (km.Match(NK_CSM_THC_MOVE_OUT, key, kstate)) { MoveTHC(false); return 1; }
+		if (km.Match(NK_CSM_DV_THRUST_GUARD, key, kstate)) {
+			dVThrust1Switch.SetState(0);
+			dVThrust1Switch.Guard();
+			dVThrust2Switch.SetState(0);
+			dVThrust2Switch.Guard();
+			return 1;
 		}
 	}else{
-		switch(key){
-			case OAPI_KEY_W: 
-				optics.OpticsManualMovement &= 0xFE; 
-				return 1;
-			case OAPI_KEY_S: 
-				optics.OpticsManualMovement &= 0xFD; 
-				return 1;
-			case OAPI_KEY_A: 
-				optics.OpticsManualMovement &= 0xFB; 
-				return 1;
-			case OAPI_KEY_D: 
-				optics.OpticsManualMovement &= 0xF7; 
-				return 1;
-			case OAPI_KEY_Q: 
-				agc.SetInputChannelBit(016,Mark,0);
-				return 1;
-			case OAPI_KEY_E: 
-				agc.SetInputChannelBit(016,MarkReject,0);
-				return 1;
-		}
+		if (km.Match(NK_CSM_OPTICS_UP, key, kstate)) { optics.OpticsManualMovement &= 0xFE; return 1; }
+		if (km.Match(NK_CSM_OPTICS_DOWN, key, kstate)) { optics.OpticsManualMovement &= 0xFD; return 1; }
+		if (km.Match(NK_CSM_OPTICS_LEFT, key, kstate)) { optics.OpticsManualMovement &= 0xFB; return 1; }
+		if (km.Match(NK_CSM_OPTICS_RIGHT, key, kstate)) { optics.OpticsManualMovement &= 0xF7; return 1; }
+		if (km.Match(NK_CSM_OPTICS_MARK, key, kstate)) { agc.SetInputChannelBit(016,Mark,0); return 1; }
+		if (km.Match(NK_CSM_OPTICS_MARK_REJECT, key, kstate)) { agc.SetInputChannelBit(016,MarkReject,0); return 1; }
 	}
 
-	if ((down) && (key == OAPI_KEY_F)) {
+	if ((down) && km.Match(NK_TOGGLE_FLASHLIGHT, key, kstate)) {
 		ToggleFlashlight();
 	}
 
-	// MCC CAPCOM interface key handling                                                                                                
+	// MCC CAPCOM interface key handling
 	if (down && !KEYMOD_SHIFT(kstate)) {
 		switch (key) {
 		case OAPI_KEY_TAB:
