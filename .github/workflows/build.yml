@@ -29,14 +29,27 @@ jobs:
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@v2
 
-      - name: Build solution
-        run: >
-          msbuild Orbitersdk/samples/ProjectApollo/Build/VC2017/NASSP.sln
-          /m
-          /p:Configuration=Release
-          /p:Platform=Win32
-          /p:PlatformToolset=v143
-          /verbosity:minimal
+      - name: Build projects
+        run: |
+          $ErrorActionPreference = "Stop"
+          $buildDir = "Orbitersdk/samples/ProjectApollo/Build/VC2017"
+          $props = @("/m", "/p:Configuration=Release", "/p:Platform=Win32", "/p:PlatformToolset=v143", "/verbosity:minimal")
+
+          # Build static/library dependencies first
+          $lib = Join-Path $buildDir "PanelSDK.vcxproj"
+          if (Test-Path $lib) {
+            Write-Host "== Building PanelSDK =="
+            msbuild $lib @props
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+          # Build all other projects
+          $projects = Get-ChildItem (Join-Path $buildDir "*.vcxproj") | Where-Object { $_.Name -ne "PanelSDK.vcxproj" }
+          foreach ($p in $projects) {
+            Write-Host "== Building $($p.Name) =="
+            msbuild $p.FullName @props
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - name: Collect built modules
         run: |
