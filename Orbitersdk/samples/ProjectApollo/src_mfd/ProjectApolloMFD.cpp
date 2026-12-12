@@ -898,11 +898,11 @@ bool ProjectApolloMFD::Update (oapi::Sketchpad* skp)
 		skp->Text((int)(width * 0.9), (int)(height * 0.6), buffer, strlen(buffer));
 		sprintf(buffer, "%.1lf nm  ", peDist * 0.000539957);
 		skp->Text((int)(width * 0.9), (int)(height * 0.65), buffer, strlen(buffer));
-		sprintf(buffer, "%.2lf°   ", elem.i * DEG);
+		sprintf(buffer, "%.2lfï¿½   ", elem.i * DEG);
 		skp->Text((int)(width * 0.9), (int)(height * 0.7), buffer, strlen(buffer));
-		sprintf(buffer, "%.2lf°   ", lat * DEG);
+		sprintf(buffer, "%.2lfï¿½   ", lat * DEG);
 		skp->Text((int)(width * 0.9), (int)(height * 0.8), buffer, strlen(buffer));
-		sprintf(buffer, "%.2lf°   ", lon * DEG);
+		sprintf(buffer, "%.2lfï¿½   ", lon * DEG);
 		skp->Text((int)(width * 0.9), (int)(height * 0.85), buffer, strlen(buffer));
 
 		if (g_Data.killrot) {
@@ -1236,9 +1236,9 @@ bool ProjectApolloMFD::Update (oapi::Sketchpad* skp)
 			skp->Text((int)(width * 0.7), (int)(height * 0.45), buffer, strlen(buffer));
 			sprintf(buffer, "%.1f s", g_Data.iuUplinkDT);
 			skp->Text((int)(width * 0.7), (int)(height * 0.5), buffer, strlen(buffer));
-			sprintf(buffer, "%.01f°", g_Data.iuUplinkPitch*DEG);
+			sprintf(buffer, "%.01fï¿½", g_Data.iuUplinkPitch*DEG);
 			skp->Text((int)(width * 0.7), (int)(height * 0.55), buffer, strlen(buffer));
-			sprintf(buffer, "%.01f°", g_Data.iuUplinkYaw*DEG);
+			sprintf(buffer, "%.01fï¿½", g_Data.iuUplinkYaw*DEG);
 			skp->Text((int)(width * 0.7), (int)(height * 0.6), buffer, strlen(buffer));
 		}
 		else if (g_Data.iuUplinkType == DCSUPLINK_REMOVE_INHIBIT_MANEUVER4)
@@ -2882,13 +2882,13 @@ void ProjectApolloMFD::RecallStatus (void)
 }
 
 // MFD message parser
-int ProjectApolloMFD::MsgProc (UINT msg, UINT mfd, WPARAM wparam, LPARAM lparam)
+OAPI_MSGTYPE ProjectApolloMFD::MsgProc (UINT msg, UINT mfd, WPARAM wparam, LPARAM lparam)
 {
 	switch (msg) {
 	case OAPI_MSG_MFD_OPENED:
 		// Our new MFD mode has been selected, so we create the MFD and
 		// return a pointer to it.
-		return (int)(new ProjectApolloMFD (LOWORD(wparam), HIWORD(wparam), (VESSEL*)lparam));
+		return (OAPI_MSGTYPE)(INT_PTR)(new ProjectApolloMFD (LOWORD(wparam), HIWORD(wparam), (VESSEL*)lparam));
 	}
 	return 0;
 }
