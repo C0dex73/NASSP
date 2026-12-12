@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-windows:
-    name: Build Windows DLLs (Release|Win32)
+  build-windows-x64:
+    name: Build Windows DLLs (Release|x64)
     runs-on: windows-2022
 
     defaults:
@@ -26,6 +26,11 @@ jobs:
           7z x PA-Items.zip -y
           Remove-Item PA-Items.zip
 
+      - name: Overlay x64 Orbiter SDK (from repo)
+        run: |
+          # Replace 32-bit Orbiter SDK libs/includes with the x64 SDK for this Orbiter NG build.
+          7z x .github/builddeps/OrbiterSDK-x64.zip -y
+
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@v2
 
@@ -33,7 +38,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $buildDir = "Orbitersdk/samples/ProjectApollo/Build/VC2017"
-          $props = @("/m", "/p:Configuration=Release", "/p:Platform=Win32", "/p:PlatformToolset=v143", "/verbosity:minimal")
+          $props = @("/m", "/p:Configuration=Release", "/p:Platform=x64", "/p:PlatformToolset=v143", "/verbosity:minimal")
 
           # Build static/library dependencies first
           $lib = Join-Path $buildDir "PanelSDK.vcxproj"
@@ -62,6 +67,6 @@ jobs:
       - name: Upload DLL artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: nassp-modules-${{ github.sha }}
+          name: nassp-modules-x64-${{ github.sha }}
           path: artifacts/modules
           if-no-files-found: error
