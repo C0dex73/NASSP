@@ -1,0 +1,54 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    name: Build Windows DLLs (Release|Win32)
+    runs-on: windows-2022
+
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download Orbiter/NASSP build dependencies (PA-Items)
+        run: |
+          $url = "http://mariel.lunar-tokyo.net/PA-Items-Orbiter2016.zip"
+          Write-Host "Downloading $url"
+          Invoke-WebRequest -Uri $url -OutFile PA-Items.zip
+          7z x PA-Items.zip -y
+          Remove-Item PA-Items.zip
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build solution
+        run: >
+          msbuild Orbitersdk/samples/ProjectApollo/Build/VC2017/NASSP.sln
+          /m
+          /p:Configuration=Release
+          /p:Platform=Win32
+          /p:PlatformToolset=v143
+          /verbosity:minimal
+
+      - name: Collect built modules
+        run: |
+          New-Item -ItemType Directory -Force -Path artifacts/modules | Out-Null
+          if (Test-Path "Modules") {
+            Copy-Item -Path "Modules\*" -Destination "artifacts\modules" -Recurse -Force
+          }
+          Get-ChildItem -Path artifacts/modules -Recurse -Filter *.dll | Select-Object FullName
+
+      - name: Upload DLL artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nassp-modules-${{ github.sha }}
+          path: artifacts/modules
+          if-no-files-found: error
