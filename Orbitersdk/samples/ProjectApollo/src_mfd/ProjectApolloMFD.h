@@ -27,6 +27,10 @@
 
 #include "ProjectApolloMFDButtons.h"
 
+#ifndef OAPI_MSGTYPE
+#define OAPI_MSGTYPE int
+#endif
+
 class Saturn;
 class LEM;
 class Crawler;
@@ -131,7 +135,7 @@ public:
 	void ReadStatus (FILEHANDLE scn);
 	void StoreStatus (void) const;
 	void RecallStatus (void);
-	static int MsgProc (UINT msg, UINT mfd, WPARAM wparam, LPARAM lparam);
+	static OAPI_MSGTYPE MsgProc (UINT msg, UINT mfd, WPARAM wparam, LPARAM lparam);
 
 protected:
 

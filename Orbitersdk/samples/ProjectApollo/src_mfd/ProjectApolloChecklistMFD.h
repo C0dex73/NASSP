@@ -25,6 +25,10 @@
 #include "connector.h"
 #include "MFDconnector.h"
 
+#ifndef OAPI_MSGTYPE
+#define OAPI_MSGTYPE int
+#endif
+
 class MCC;
 
 class ProjectApolloChecklistMFD: public MFD2 {
@@ -42,7 +46,7 @@ public:
 	void RecallStatus (void);
 	void substituteVariables(char *buffer,int buflen);
 
-	static int MsgProc (UINT msg, UINT mfd, WPARAM wparam, LPARAM lparam);
+	static OAPI_MSGTYPE MsgProc (UINT msg, UINT mfd, WPARAM wparam, LPARAM lparam);
 
 	MFDConnector conn;
 	vector<ChecklistGroup> groups;
