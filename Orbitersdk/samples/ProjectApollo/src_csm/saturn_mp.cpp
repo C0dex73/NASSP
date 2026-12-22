@@ -587,6 +587,15 @@ void Saturn::MP_HandleSemanticKeyAction(int action, bool down) {
 bool Saturn::MP_TrySendSemanticKey(DWORD key, bool down, char *kstate) {
 	if (!MP_IsClientSynced()) return false;
 
+	if (nasspmp::Manager::Instance().IsDebug() && kstate) {
+		nasspmp::Trace("KEY key=%u down=%d lctrl=%d ctrl=%d shift=%d alt=%d",
+			(unsigned)key, down ? 1 : 0,
+			(kstate[OAPI_KEY_LCONTROL] & 0x80) ? 1 : 0,
+			((kstate[OAPI_KEY_LCONTROL] | kstate[OAPI_KEY_RCONTROL]) & 0x80) ? 1 : 0,
+			((kstate[OAPI_KEY_LSHIFT] | kstate[OAPI_KEY_RSHIFT]) & 0x80) ? 1 : 0,
+			((kstate[OAPI_KEY_LALT] | kstate[OAPI_KEY_RALT]) & 0x80) ? 1 : 0);
+	}
+
 	NASSPKeyMap &km = NASSPKeyMap::Get();
 	km.EnsureLoaded();
 
