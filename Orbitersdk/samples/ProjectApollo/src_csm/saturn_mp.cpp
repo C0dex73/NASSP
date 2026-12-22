@@ -402,7 +402,16 @@ void Saturn::MP_ApplyCueCardState(Buffer &b) {
 	if (!b.readBool(arrows) ||
 		!b.readI32(opticsDsky) || !b.readI32(ordeal) || !b.readI32(panel382) ||
 		!b.readI32(coas) || !b.readI32(hatchLeft) || !b.readI32(hatchRight) ||
-		!b.readU32(cueCount) || cueCount > 512 || !b.readU32(switchCount) || switchCount > 4096) return;
+		!b.readU32(cueCount) || cueCount > 512) return;
+
+	std::vector<unsigned> cueStates;
+	cueStates.reserve(cueCount);
+	for (uint32_t i = 0; i < cueCount; ++i) {
+		uint32_t s = 0;
+		if (!b.readU32(s)) return;
+		cueStates.push_back(s);
+	}
+	if (!b.readU32(switchCount) || switchCount > 4096) return;
 
 	ViewCueCardArrows = arrows;
 	opticsDskyEnabled = opticsDsky;
@@ -412,13 +421,6 @@ void Saturn::MP_ApplyCueCardState(Buffer &b) {
 	hatchPanel600EnabledLeft = hatchLeft;
 	hatchPanel600EnabledRight = hatchRight;
 
-	std::vector<unsigned> cueStates;
-	cueStates.reserve(cueCount);
-	for (uint32_t i = 0; i < cueCount; ++i) {
-		uint32_t s = 0;
-		if (!b.readU32(s)) return;
-		cueStates.push_back(s);
-	}
 	std::vector<std::pair<std::string, int>> switchStates;
 	switchStates.reserve(switchCount);
 	for (uint32_t i = 0; i < switchCount; ++i) {

@@ -47,7 +47,8 @@ public:
 	void GetMeshIndexList(std::vector<UINT> &vec);
 
 	unsigned GetState() const { return state; }
-	void SetState(unsigned s) { state = s; }
+	void SetState(unsigned s) { state = s <= CueCards.size() ? s : 0; }
+	unsigned GetCueCardCount() const { return (unsigned)CueCards.size(); }
 
 	//Vessel pointer
 	VESSEL *V();
