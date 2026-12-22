@@ -30,6 +30,8 @@
 #include "dsky.h"
 #include "papi.h"
 #include "nassp_keys.h"
+#include "ioChannels.h"
+#include "Mission.h"
 
 #include <algorithm>
 #include <cctype>
@@ -505,7 +507,7 @@ enum MpKeyAction : int32_t {
 };
 
 static bool MatchMpAction(NASSPKeyMap &km, DWORD key, char *kstate, MpKeyAction &out) {
-	struct M { int nk; MpKeyAction a; } map[] = {
+	struct M { NASSPKeyAction nk; MpKeyAction a; } map[] = {
 		{NK_DSKY_CLR, MPK_DSKY_CLR}, {NK_DSKY_RSET, MPK_DSKY_RSET}, {NK_DSKY_KEYREL, MPK_DSKY_KEYREL},
 		{NK_DSKY_ENTR, MPK_DSKY_ENTR}, {NK_DSKY_VERB, MPK_DSKY_VERB}, {NK_DSKY_NOUN, MPK_DSKY_NOUN},
 		{NK_DSKY_PLUS, MPK_DSKY_PLUS}, {NK_DSKY_MINUS, MPK_DSKY_MINUS}, {NK_DSKY_PRO, MPK_DSKY_PRO},
