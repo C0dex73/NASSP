@@ -78,9 +78,8 @@ public:
 	char *Name() override { return "NASSP Multiplayer"; }
 	char *Description() override { return "Host-authoritative multiplayer configuration for Project Apollo - NASSP (CSM)."; }
 	bool clbkOpen(HWND hLaunchpad) override {
-		(void)hLaunchpad;
 		ReadCfg();
-		OpenDialog(g.hInst, IDD_MP, DlgProc, this);
+		OpenDialog(g.hInst, hLaunchpad, IDD_MP, DlgProc);
 		return true;
 	}
 	int clbkWriteConfig() override { return 0; }
