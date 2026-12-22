@@ -56,16 +56,20 @@ static std::string MpScenarioFileName() {
 #else
 	const char *cmd = "";
 #endif
+	auto scenarioBasename = [](const std::string &arg) -> std::string {
+		std::string low = MpLower(arg);
+		if (low.size() <= 4 || low.compare(low.size() - 4, 4, ".scn") != 0) return "";
+		size_t slash = low.find_last_of("\\/");
+		return slash == std::string::npos ? low : low.substr(slash + 1);
+	};
 	std::string arg;
+	bool inQuotes = false;
 	for (const char *p = cmd; *p; ++p) {
-		if (*p == '"') continue;
-		if (std::isspace((unsigned char)*p)) {
+		if (*p == '"') { inQuotes = !inQuotes; continue; }
+		if (!inQuotes && std::isspace((unsigned char)*p)) {
 			if (!arg.empty()) {
-				std::string low = MpLower(arg);
-				if (low.size() > 4 && low.compare(low.size() - 4, 4, ".scn") == 0) {
-					size_t slash = arg.find_last_of("\\/");
-					return MpLower(slash == std::string::npos ? arg : arg.substr(slash + 1));
-				}
+				std::string name = scenarioBasename(arg);
+				if (!name.empty()) return name;
 				arg.clear();
 			}
 			continue;
@@ -73,11 +77,8 @@ static std::string MpScenarioFileName() {
 		arg += *p;
 	}
 	if (!arg.empty()) {
-		std::string low = MpLower(arg);
-		if (low.size() > 4 && low.compare(low.size() - 4, 4, ".scn") == 0) {
-			size_t slash = arg.find_last_of("\\/");
-			return MpLower(slash == std::string::npos ? arg : arg.substr(slash + 1));
-		}
+		std::string name = scenarioBasename(arg);
+		if (!name.empty()) return name;
 	}
 	return "unknown-scenario";
 }
@@ -118,7 +119,7 @@ void Saturn::MP_Init() {
 	if (mpStarted) return;
 	mpStarted = true;
 	auto &m = nasspmp::Manager::Instance();
-	m.LoadConfig("Config/ProjectApollo/Multiplayer.cfg");
+	m.LoadConfig();
 	m.SetScenarioHash(MP_ScenarioHash());
 	m.SetVesselNameHash(nasspmp::Fnv1aStr(MpLower(std::string(GetName()))));
 
