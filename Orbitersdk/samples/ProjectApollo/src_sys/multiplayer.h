@@ -127,6 +127,7 @@ public:
 	bool IsHost() const { return cfg.mode == Mode::Host; }
 	bool IsClient() const { return cfg.mode == Mode::Client; }
 	bool IsSynced() const { return state == ConnState::Synced; }
+	bool IsDebug() const { return cfg.debug; }
 	ConnState GetState() const { return state; }
 	const std::string& Status() const { return status; }
 
@@ -186,6 +187,7 @@ private:
 	uint64_t lastRetryMs = 0;
 };
 
+void Trace(const char* fmt, ...);
 uint32_t Fnv1a(const void* data, size_t len);
 uint32_t Fnv1aStr(const std::string& s);
 const char* ModeName(Mode m);

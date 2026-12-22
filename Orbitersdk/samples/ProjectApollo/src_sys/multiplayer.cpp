@@ -83,6 +83,16 @@ static void MpTrace(const char* fmt, ...) {
 	fclose(f);
 }
 
+void Trace(const char* fmt, ...) {
+	if (!Manager::Instance().IsDebug()) return;
+	char buf[1024];
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(buf, sizeof(buf), fmt, ap);
+	va_end(ap);
+	MpTrace("%s", buf);
+}
+
 uint64_t NowMs() {
 #ifdef _WIN32
 	return (uint64_t)GetTickCount64();

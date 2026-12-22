@@ -3592,6 +3592,7 @@ DLLCLBK void ExitModule(HINSTANCE hDll) {
 
 bool Saturn::clbkPanelMouseEvent (int id, int event, int mx, int my)
 {
+	nasspmp::Trace("PANEL_MOUSE id=%d event=%d mx=%d my=%d block=%d", id, event, mx, my, MP_ShouldBlockLocalInput() ? 1 : 0);
 	// MFD selections/buttons and camera-panel switches are local to each client.
 	switch (id) {
 	case AID_MFDGNLEFT:

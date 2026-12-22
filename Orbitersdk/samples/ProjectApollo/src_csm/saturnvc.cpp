@@ -1765,6 +1765,7 @@ void Saturn::RegisterActiveAreas() {
 // --------------------------------------------------------------
 bool Saturn::clbkVCMouseEvent (int id, int event, VECTOR3 &p)
 {
+	nasspmp::Trace("VC_MOUSE id=%d event=%d block=%d", id, event, MP_ShouldBlockLocalInput() ? 1 : 0);
 	if (MP_ShouldBlockLocalInput()) {
 		MP_SendVcMouse(id, event, p);
 		return true;
@@ -5204,7 +5205,7 @@ void Saturn::DefineVCAnimations()
 	MainPanelVC.AddSwitch(&ORDEALAltSetRotary, AID_VC_ORDEAL_ROT);
 	ORDEALAltSetRotary.SetReference(ORDEAL_RotLocation, P13_ROT_AXIS);
 	ORDEALAltSetRotary.DefineMeshGroup(VC_GRP_ORDEAL_Rot);
-	ORDEALAltSetRotary.SetInitialAnimState(133.0 / 285.0); //133° from 10 NM to 150 NM, 285° total range
+	ORDEALAltSetRotary.SetInitialAnimState(133.0 / 285.0); //133ï¿½ from 10 NM to 150 NM, 285ï¿½ total range
 
 	// Panel 15
 
