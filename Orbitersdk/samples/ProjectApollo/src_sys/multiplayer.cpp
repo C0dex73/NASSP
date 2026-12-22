@@ -25,6 +25,7 @@
 #include "multiplayer.h"
 
 #include <algorithm>
+#include <cstdarg>
 #include <cctype>
 #include <cstdlib>
 #include <cstdio>
@@ -67,6 +68,20 @@ static const uint64_t PEER_TIMEOUT_MS = 8000;
 static const uint64_t CLIENT_RECONNECT_MS = 2000;
 
 static inline bool IsInvalid(uintptr_t s) { return s == (uintptr_t)INVALID_SOCKET; }
+
+static void MpTrace(const char* fmt, ...) {
+	// Debug-only protocol trace written next to the Orbiter config directory.
+	// Enabled via DEBUG=1 in Multiplayer.cfg.
+	FILE* f = fopen("nasspmp-trace.log", "a");
+	if (!f) return;
+	va_list ap;
+	va_start(ap, fmt);
+	fprintf(f, "%llu ", (unsigned long long)NowMs());
+	vfprintf(f, fmt, ap);
+	fputc('\n', f);
+	va_end(ap);
+	fclose(f);
+}
 
 uint64_t NowMs() {
 #ifdef _WIN32
@@ -269,6 +284,7 @@ void Manager::Stop() {
 }
 
 void Manager::Fail(const std::string& msg, bool fatal) {
+	if (cfg.debug) MpTrace("FAIL mode=%d fatal=%d state=%d: %s", (int)cfg.mode, fatal ? 1 : 0, (int)state, msg.c_str());
 	status = msg;
 	if (fatal) {
 		fatalError = true;
@@ -390,6 +406,7 @@ void Manager::PumpRecv() {
 			continue;
 		}
 		if (n == 0) {
+			if (cfg.debug) MpTrace("EOF mode=%d state=%d", (int)cfg.mode, (int)state);
 			// Process any buffered handshake/error frames before reporting a plain disconnect.
 			ProcessIncoming();
 			if (!fatalError) Fail(cfg.mode == Mode::Host ? "MP: client disconnected" : "MP: host disconnected", false);
@@ -439,6 +456,7 @@ void Manager::ProcessIncoming() {
 		payload.data.assign(body, body + len);
 		recvBuf.erase(recvBuf.begin(), recvBuf.begin() + frameLen);
 		MsgType mt = (MsgType)type;
+		if (cfg.debug) MpTrace("RECV mode=%d type=%u len=%u state=%d", (int)cfg.mode, type, len, (int)state);
 		switch (mt) {
 		case MsgType::Hello: HandleHello(payload); break;
 		case MsgType::HelloAck: HandleHelloAck(payload); break;
@@ -492,6 +510,8 @@ bool Manager::Send(const Buffer& payload, MsgType type) {
 	frame.insert(frame.end(), l, l + 4);
 	frame.insert(frame.end(), payload.data.begin(), payload.data.end());
 	frame.insert(frame.end(), c, c + 4);
+	if (cfg.debug)
+		MpTrace("SEND mode=%d type=%u len=%u state=%d", (int)cfg.mode, (unsigned)type, len, (int)state);
 	return SendRaw(frame.data(), frame.size());
 }
 
@@ -554,6 +574,7 @@ void Manager::HandleHello(Buffer& payload) {
 	}
 	peerScenarioHash = scn;
 	peerVesselNameHash = vessel;
+	if (cfg.debug) MpTrace("HELLO mode=Host peerScn=%u myScn=%u peerVessel=%u myVessel=%u ver=%u", scn, scenarioHash, vessel, vesselNameHash, ver);
 	if (ver != MP_VERSION) {
 		reject("MP ERROR: protocol version mismatch");
 		return;
@@ -568,6 +589,7 @@ void Manager::HandleHello(Buffer& payload) {
 	}
 	state = ConnState::Synced;
 	lastRecvMs = NowMs();
+	if (cfg.debug) MpTrace("SYNCED mode=Host");
 	SendHelloAck(true, "");
 	status = "MP HOST: client connected (synced)";
 }
@@ -585,6 +607,7 @@ void Manager::HandleHelloAck(Buffer& payload) {
 	}
 	state = ConnState::Synced;
 	lastRecvMs = NowMs();
+	if (cfg.debug) MpTrace("SYNCED mode=Client");
 	status = "MP CLIENT: connected to host (synced)";
 }
 
@@ -606,7 +629,10 @@ void Manager::Poll() {
 				state = ConnState::Handshake;
 				lastRecvMs = now;
 				lastHeartbeatMs = now;
-				if (cfg.debug) status = "MP HOST: client accepted, verifying scenario...";
+				if (cfg.debug) {
+					status = "MP HOST: client accepted, verifying scenario...";
+					MpTrace("ACCEPT mode=Host scn=%u vessel=%u", scenarioHash, vesselNameHash);
+				}
 			}
 		}
 	} else if (cfg.mode == Mode::Client) {
@@ -635,6 +661,7 @@ void Manager::Poll() {
 					state = ConnState::Handshake;
 					lastRecvMs = now;
 					lastHeartbeatMs = now;
+					if (cfg.debug) MpTrace("CONNECT mode=Client scn=%u vessel=%u", scenarioHash, vesselNameHash);
 					SendHello();
 				} else {
 #ifdef _WIN32
