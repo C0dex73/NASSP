@@ -681,9 +681,12 @@ void Manager::Poll() {
 	PumpRecv();
 	if (fatalError) return;
 
+	// Refresh the clock: handshake/Receive handlers may have updated lastRecvMs
+	// with a later timestamp, which would underflow an unsigned delta.
+	now = NowMs();
 	if (!IsInvalid(peerSock)) {
 		if (state == ConnState::Synced) {
-			if (now - lastRecvMs > PEER_TIMEOUT_MS) {
+			if (lastRecvMs <= now && now - lastRecvMs > PEER_TIMEOUT_MS) {
 				Fail("MP ERROR: peer timed out", false);
 				return;
 			}
