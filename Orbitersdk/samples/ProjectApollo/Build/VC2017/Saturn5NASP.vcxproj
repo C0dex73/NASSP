@@ -277,6 +277,7 @@
     <ClCompile Include="..\..\src_aux\animations.cpp" />
     <ClCompile Include="..\..\src_aux\CueCard.cpp" />
     <ClCompile Include="..\..\src_aux\CueCardLocation.cpp" />
+    <ClCompile Include="..\..\src_sys\multiplayer.cpp" />
     <ClCompile Include="..\..\src_aux\CueCardManager.cpp" />
     <ClCompile Include="..\..\src_aux\Mission.cpp" />
     <ClCompile Include="..\..\src_aux\vesim.cpp" />
@@ -432,6 +433,7 @@
       <AdditionalIncludeDirectories Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <ClCompile Include="..\..\src_csm\saturn_mp.cpp" />
     <ClCompile Include="..\..\src_csm\saturn.cpp">
       <AdditionalIncludeDirectories Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -536,6 +538,7 @@
     <ClInclude Include="..\..\src_aux\CueCard.h" />
     <ClInclude Include="..\..\src_aux\CueCardLocation.h" />
     <ClInclude Include="..\..\src_aux\CueCardManager.h" />
+    <ClInclude Include="..\..\src_sys\multiplayer.h" />
     <ClInclude Include="..\..\src_aux\Mission.h" />
     <ClInclude Include="..\..\src_aux\nassputils.h" />
     <ClInclude Include="..\..\src_aux\vesim.h" />

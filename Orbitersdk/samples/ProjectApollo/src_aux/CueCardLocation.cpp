@@ -51,6 +51,14 @@ void CueCardLocation::LoadCueCard()
 	}
 }
 
+void CueCardLocation::UnloadCueCard()
+{
+	if (state != 0)
+	{
+		CueCards[state - 1].ManageCueCard(false);
+	}
+}
+
 void CueCardLocation::ResetMeshIndizes()
 {
 	for (unsigned i = 0; i < CueCards.size(); i++)

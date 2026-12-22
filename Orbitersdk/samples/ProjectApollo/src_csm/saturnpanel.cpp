@@ -679,6 +679,8 @@ void Saturn::InitPanel (int panel)
 // 2 = 16:9
 
 int Saturn::GetRenderViewportIsWideScreen() {
+	if (mpReplayWideScreen >= 0)
+		return mpReplayWideScreen;
 	unsigned long w, h;
 	oapiGetViewportSize(&w, &h);
 	if (((double)w) / ((double)h) < 1.47)
@@ -3589,6 +3591,32 @@ DLLCLBK void ExitModule(HINSTANCE hDll) {
 }
 
 bool Saturn::clbkPanelMouseEvent (int id, int event, int mx, int my)
+{
+	// MFD selections/buttons and camera-panel switches are local to each client.
+	switch (id) {
+	case AID_MFDGNLEFT:
+	case AID_MFDGNUSER1:
+	case AID_MFDGNUSER2:
+	case AID_MFDGNRIGHT:
+	case AID_MFDDOCK:
+	case AID_MFDDOCK_POWER:
+	case AID_SWITCHTO_TELESCOPE1:
+	case AID_SWITCHTO_TELESCOPE2:
+	case AID_SWITCHTO_SEXTANT1:
+	case AID_SWITCHTO_SEXTANT2:
+		return clbkPanelMouseEvent_Impl(id, event, mx, my);
+	default:
+		break;
+	}
+
+	if (MP_ShouldBlockLocalInput()) {
+		MP_SendPanelMouse(id, event, mx, my);
+		return true;
+	}
+	return clbkPanelMouseEvent_Impl(id, event, mx, my);
+}
+
+bool Saturn::clbkPanelMouseEvent_Impl (int id, int event, int mx, int my)
 
 {
 	static int ctrl = 0;
@@ -3813,7 +3841,7 @@ bool Saturn::clbkPanelMouseEvent (int id, int event, int mx, int my)
 
 	case AID_SWITCHTO_TELESCOPE1:
 	case AID_SWITCHTO_TELESCOPE2:
-		if (event == PANEL_MOUSE_LBDOWN) { 
+		if (mpReplayPanelId < 0 && event == PANEL_MOUSE_LBDOWN) {
 			PanelId = SATPANEL_TELESCOPE;
 			CheckPanelIdInTimestep = true;
 		}
@@ -3821,7 +3849,7 @@ bool Saturn::clbkPanelMouseEvent (int id, int event, int mx, int my)
 
 	case AID_SWITCHTO_SEXTANT1:
 	case AID_SWITCHTO_SEXTANT2:
-		if (event == PANEL_MOUSE_LBDOWN) { 
+		if (mpReplayPanelId < 0 && event == PANEL_MOUSE_LBDOWN) {
 			PanelId = SATPANEL_SEXTANT;
 			CheckPanelIdInTimestep = true;
 		}
@@ -4147,6 +4175,8 @@ void Saturn::FuelCellReactantsSwitchToggled(TwoPositionSwitch *s, CircuitBrakerS
 
 void Saturn::PanelRefreshForwardHatch() {
 
+	if (mpReplayPanelId >= 0) return;
+
 	if (InPanel && PanelId == SATPANEL_TUNNEL) {
 		if (oapiCameraInternal()) {
 			oapiSetPanel(SATPANEL_TUNNEL);
@@ -4163,6 +4193,8 @@ void Saturn::PanelRefreshForwardHatch() {
 }
 
 void Saturn::PanelRefreshSideHatch() {
+
+	if (mpReplayPanelId >= 0) return;
 
 	if (InPanel && PanelId == SATPANEL_HATCH_WINDOW) {
 		if (oapiCameraInternal()) {

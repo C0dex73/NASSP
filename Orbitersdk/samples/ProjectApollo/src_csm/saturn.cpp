@@ -1713,6 +1713,7 @@ void Saturn::clbkPostStep(double simt, double simdt, double mjd)
 
 	sprintf(buffer, "End time(0) %lld", time(0)); 
 	TRACE(buffer);
+	MP_PollAndSync(simt, simdt);
 }
 
 void Saturn::clbkSaveState(FILEHANDLE scn)
@@ -3722,6 +3723,8 @@ int Saturn::clbkConsumeDirectKey(char *kstate)
 int Saturn::clbkConsumeBufferedKey(DWORD key, bool down, char *kstate) {
 
 	if (FirstTimestep) return 0;
+
+	if (MP_TrySendSemanticKey(key, down, kstate)) return 1;
 
 	if (enableVESIM) vesim.clbkConsumeBufferedKey(key, down, kstate);
 

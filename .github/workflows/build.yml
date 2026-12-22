@@ -62,6 +62,12 @@ jobs:
           if (Test-Path "Modules") {
             Copy-Item -Path "Modules\*" -Destination "artifacts\modules" -Recurse -Force
           }
+          $x64Out = "Orbitersdk/samples/ProjectApollo/Build/VC2017/x64/Release"
+          if (Test-Path $x64Out) {
+            Get-ChildItem -Path $x64Out -Filter *.dll -File | ForEach-Object {
+              Copy-Item -Path $_.FullName -Destination "artifacts\modules" -Force
+            }
+          }
           Get-ChildItem -Path artifacts/modules -Recurse -Filter *.dll | Select-Object FullName
 
       - name: Upload DLL artifacts

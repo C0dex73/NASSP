@@ -1765,6 +1765,15 @@ void Saturn::RegisterActiveAreas() {
 // --------------------------------------------------------------
 bool Saturn::clbkVCMouseEvent (int id, int event, VECTOR3 &p)
 {
+	if (MP_ShouldBlockLocalInput()) {
+		MP_SendVcMouse(id, event, p);
+		return true;
+	}
+	return clbkVCMouseEvent_Impl(id, event, p);
+}
+
+bool Saturn::clbkVCMouseEvent_Impl (int id, int event, VECTOR3 &p)
+{
 	TRACESETUP("Saturn::clbkVCMouseEvent");
 	switch (id) {
 
