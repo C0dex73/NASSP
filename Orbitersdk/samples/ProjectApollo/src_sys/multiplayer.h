@@ -64,6 +64,7 @@ enum class MsgType : uint16_t {
 	// Authoritative state (host -> client)
 	PhysicsSync = 201,
 	CueCardSync = 202,      // cue card states, arrows and 2D panel overlay flags
+	PauseSync = 203,        // immediate pause/resume notification (works while paused)
 };
 
 enum class SimpleAction : uint16_t {

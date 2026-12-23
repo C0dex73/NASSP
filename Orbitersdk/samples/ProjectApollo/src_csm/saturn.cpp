@@ -615,6 +615,8 @@ Saturn::~Saturn()
 {
 	TRACESETUP("~Saturn");
 
+	MP_ClearActive();
+
 	ReleaseSurfaces();
 	ReleaseSurfacesVC();
 
@@ -1714,6 +1716,15 @@ void Saturn::clbkPostStep(double simt, double simdt, double mjd)
 	sprintf(buffer, "End time(0) %lld", time(0)); 
 	TRACE(buffer);
 	MP_PollAndSync(simt, simdt);
+}
+
+bool Saturn::clbkDrawHUD (int mode, const HUDPAINTSPEC *hps, oapi::Sketchpad *skp) {
+	// Vessel timestep callbacks are suspended while paused; keep polling the
+	// multiplayer socket so heartbeats and pause notifications still arrive.
+	if (oapiGetPause()) {
+		MP_PollAndSync(0, 0);
+	}
+	return false;
 }
 
 void Saturn::clbkSaveState(FILEHANDLE scn)

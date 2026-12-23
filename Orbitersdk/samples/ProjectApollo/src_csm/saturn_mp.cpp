@@ -92,6 +92,8 @@ static std::string MpObjectName(OBJHANDLE hObj) {
 	return std::string(name);
 }
 
+static Saturn *mpActiveInstance = nullptr;
+
 bool Saturn::MP_IsClientSynced() const {
 	auto &m = nasspmp::Manager::Instance();
 	return m.IsEnabled() && m.IsClient() && m.IsSynced();
@@ -117,9 +119,14 @@ std::string Saturn::MP_StatusLine() const {
 	return m.IsEnabled() ? m.Status() : "";
 }
 
+void Saturn::MP_ClearActive() {
+	if (mpActiveInstance == this) mpActiveInstance = nullptr;
+}
+
 void Saturn::MP_Init() {
 	if (mpStarted) return;
 	mpStarted = true;
+	mpActiveInstance = this;
 	auto &m = nasspmp::Manager::Instance();
 	m.LoadConfig();
 	m.SetScenarioHash(MP_ScenarioHash());
@@ -297,11 +304,16 @@ void Saturn::MP_SendPhysicsAndTime() {
 	VECTOR3 av;
 	GetAngularVel(av);
 
+	const double mjd = oapiGetSimMJD();
+	const int32_t paused = oapiGetPause() ? 1 : 0;
+	const double timeAcc = oapiGetTimeAcceleration();
+	const std::string rbodyName = MpObjectName(vs.rbody);
+
 	Buffer b;
-	b.writeDouble(oapiGetSimMJD());
+	b.writeDouble(mjd);
 	b.writeDouble(MissionTime);
-	b.writeI32(oapiGetPause() ? 1 : 0);
-	b.writeDouble(oapiGetTimeAcceleration());
+	b.writeI32(paused);
+	b.writeDouble(timeAcc);
 	b.writeI32(vs.status);
 	b.writeDouble(vs.rpos.x); b.writeDouble(vs.rpos.y); b.writeDouble(vs.rpos.z);
 	b.writeDouble(vs.rvel.x); b.writeDouble(vs.rvel.y); b.writeDouble(vs.rvel.z);
@@ -312,8 +324,12 @@ void Saturn::MP_SendPhysicsAndTime() {
 	b.writeI32(stage);
 	b.writeDouble(av.x); b.writeDouble(av.y); b.writeDouble(av.z);
 	// OBJHANDLEs are process-local: transmit object names instead.
-	b.writeString(MpObjectName(vs.rbody));
+	b.writeString(rbodyName);
 	b.writeString(MpObjectName(vs.base));
+	if (nasspmp::Manager::Instance().IsDebug()) {
+		nasspmp::Trace("PHYS paused=%d timeAcc=%g mjd=%.8f rbody=%s",
+			(paused != 0) ? 1 : 0, timeAcc, mjd, rbodyName.c_str());
+	}
 	m.Send(b, MsgType::PhysicsSync);
 }
 
@@ -321,6 +337,9 @@ static void ApplyPhysicsSync(Saturn *sat, Buffer &b) {
 	double mjd = 0, missionTime = 0, timeAcc = 1;
 	int32_t paused = 0;
 	if (!b.readDouble(mjd) || !b.readDouble(missionTime) || !b.readI32(paused) || !b.readDouble(timeAcc)) return;
+	if (nasspmp::Manager::Instance().IsDebug()) {
+		nasspmp::Trace("PHYS_APPLY paused=%d timeAcc=%g mjd=%.8f", paused, timeAcc, mjd);
+	}
 
 	int32_t status = 0;
 	VECTOR3 rpos, rvel, vrot, arot, av;
@@ -392,6 +411,12 @@ void Saturn::MP_SendCueCardState() {
 		b.writeString(sw.first);
 		b.writeI32(sw.second);
 	}
+	if (nasspmp::Manager::Instance().IsDebug()) {
+		nasspmp::Trace("CUE arrows=%d opticsDsky=%d ordeal=%d panel382=%d coas=%d hatchL=%d hatchR=%d cues=%u switches=%u",
+			ViewCueCardArrows ? 1 : 0, opticsDskyEnabled, ordealEnabled, panel382Enabled,
+			coasEnabled, hatchPanel600EnabledLeft, hatchPanel600EnabledRight,
+			(unsigned)cueStates.size(), (unsigned)switchStates.size());
+	}
 	m.Send(b, MsgType::CueCardSync);
 }
 
@@ -443,6 +468,12 @@ void Saturn::MP_ApplyIncoming() {
 			ApplyPhysicsSync(this, payload);
 		} else if (m.IsClient() && type == MsgType::CueCardSync) {
 			MP_ApplyCueCardState(payload);
+		} else if (m.IsClient() && type == MsgType::PauseSync) {
+			bool paused = false;
+			if (payload.readBool(paused)) {
+				if (m.IsDebug()) nasspmp::Trace("PAUSE_APPLY paused=%d", paused ? 1 : 0);
+				oapiSetPause(paused);
+			}
 		} else if (m.IsHost()) {
 			MP_ApplyCommand(type, payload);
 		}
@@ -618,4 +649,27 @@ bool Saturn::MP_TrySendSemanticKey(DWORD key, bool down, char *kstate) {
 	b.writeBool(down);
 	nasspmp::Manager::Instance().Send(b, MsgType::CmdDskyKey);
 	return true;
+}
+
+// Immediate host->client pause notification: vessel post-step callbacks may not
+// run while the simulation is paused, so flush the socket queue right here.
+void Saturn::MP_OnPauseChanged(bool pause) {
+	static bool inHandler = false;
+	if (inHandler) return;
+	auto &m = nasspmp::Manager::Instance();
+	if (!m.IsEnabled()) return;
+	inHandler = true;
+	if (m.IsHost() && m.IsSynced()) {
+		if (m.IsDebug()) nasspmp::Trace("PAUSE_SEND paused=%d", pause ? 1 : 0);
+		Buffer b;
+		b.writeBool(pause);
+		m.Send(b, MsgType::PauseSync);
+	}
+	m.Poll();
+	if (mpActiveInstance) mpActiveInstance->MP_PollAndSync(0, 0);
+	inHandler = false;
+}
+
+DLLCLBK void opcPause(bool pause) {
+	Saturn::MP_OnPauseChanged(pause);
 }
