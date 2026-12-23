@@ -1318,7 +1318,7 @@ public:
 
 	// Multiplayer (NASSP)
 	static void MP_OnPauseChanged(bool pause);
-	static void MP_ClearActive();
+	void MP_ClearActive();
 	void MP_Init();
 	void MP_PollAndSync(double simt, double simdt);
 	void MP_SendVcMouse(int id, int event, const VECTOR3 &p);
