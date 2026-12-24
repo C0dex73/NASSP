@@ -96,6 +96,7 @@ jobs:
           # module subdirectories instead of flattening them into the archive root.
           $repoRoot = (Get-Location).Path.TrimEnd('\')
           $vcxprojDir = 'Orbitersdk\samples\ProjectApollo\Build\VC2017'
+          $x64Out = Join-Path $repoRoot (Join-Path $vcxprojDir 'x64\Release')
           $nsUri = 'http://schemas.microsoft.com/developer/msbuild/2003'
           $dllPaths = [System.Collections.Generic.HashSet[string]]::new()
           foreach ($proj in Get-ChildItem -LiteralPath $vcxprojDir -Filter *.vcxproj -File) {
@@ -112,23 +113,20 @@ jobs:
             }
           }
           foreach ($relative in $dllPaths) {
-            $src = Join-Path $repoRoot $relative
+            # The linker writes directly to Modules\<subdir>, while MSBuild also copies
+            # the DLL to its default x64\Release output folder. Prefer the linker output
+            # (which preserves the Module subdirectory) and fall back to x64\Release by
+            # DLL name so Plugin/Startup modules keep their intended destination.
+            $src = Join-Path $repoRoot ("Modules\" + $relative)
             if (-not (Test-Path -LiteralPath $src -PathType Leaf)) {
-              throw "Expected built DLL missing: $relative"
+              $src = Join-Path $x64Out (Split-Path $relative -Leaf)
+            }
+            if (-not (Test-Path -LiteralPath $src -PathType Leaf)) {
+              throw "Expected built DLL missing: Modules\$relative"
             }
             $dest = Join-Path $package ("Modules\" + $relative)
             New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
             Copy-Item -LiteralPath $src -Destination $dest -Force
-          }
-
-          # Fallback for projects that might use MSBuild's default x64 output folder.
-          $x64Out = "Orbitersdk\samples\ProjectApollo\Build\VC2017\x64\Release"
-          if (Test-Path -LiteralPath $x64Out) {
-            Get-ChildItem -LiteralPath $x64Out -Filter *.dll -File | ForEach-Object {
-              $dest = Join-Path $package ("Modules\ProjectApollo\" + $_.Name)
-              New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
-              Copy-Item -LiteralPath $_.FullName -Destination $dest -Force
-            }
           }
 
           # Match the version marker shipped by NASSP releases.
