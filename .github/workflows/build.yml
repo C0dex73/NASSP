@@ -56,21 +56,44 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
-      - name: Collect built modules
+      - name: Collect complete NASSP install files
         run: |
-          New-Item -ItemType Directory -Force -Path artifacts/modules | Out-Null
-          if (Test-Path "Modules") {
-            Copy-Item -Path "Modules\*" -Destination "artifacts\modules" -Recurse -Force
+          $ErrorActionPreference = "Stop"
+          $package = "artifacts\modules"
+          New-Item -ItemType Directory -Force -Path $package | Out-Null
+
+          # Copy all tracked files from this fork (Config, Meshes, Textures, Sound,
+          # Scenarios, Script, Doc, Html, Missions, XRSound, licenses, etc.).
+          # Using git ls-files avoids pulling in the PA-Items SDK/build dependencies
+          # (Orbitersdk/ and Sound/OrbiterSound_SDK/) that were extracted above.
+          $files = git ls-files
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($f in $files) {
+            $relative = $f -replace '/', '\'
+            $root = ($relative -split '\\')[0]
+            if ($root -in @('Orbitersdk', '.github') -or $root.StartsWith('.')) { continue }
+            $dest = Join-Path $package $relative
+            New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
+            Copy-Item -Path $relative -Destination $dest -Force
           }
+
+          # Add any modules already present in the workspace
+          if (Test-Path "Modules") {
+            Copy-Item -Path "Modules\*" -Destination $package -Recurse -Force
+          }
+
+          # Add the freshly built x64 DLLs
           $x64Out = "Orbitersdk/samples/ProjectApollo/Build/VC2017/x64/Release"
           if (Test-Path $x64Out) {
             Get-ChildItem -Path $x64Out -Filter *.dll -File | ForEach-Object {
-              Copy-Item -Path $_.FullName -Destination "artifacts\modules" -Force
+              Copy-Item -Path $_.FullName -Destination $package -Force
             }
           }
-          Get-ChildItem -Path artifacts/modules -Recurse -Filter *.dll | Select-Object FullName
 
-      - name: Upload DLL artifacts
+          Write-Host "== Packaged files =="
+          Get-ChildItem -Path $package -Recurse -File | Select-Object -ExpandProperty FullName
+
+      - name: Upload NASSP install archive
         uses: actions/upload-artifact@v4
         with:
           name: nassp-modules-x64-${{ github.sha }}
