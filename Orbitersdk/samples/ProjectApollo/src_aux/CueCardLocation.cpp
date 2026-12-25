@@ -33,7 +33,7 @@ CueCardLocation::CueCardLocation(CueCardManager *m) : man(m)
 void CueCardLocation::CycleCueCard()
 {
 	//Assume only one or no meshes are currently loaded
-	if (state != 0)
+	if (state != 0 && state <= CueCards.size())
 	{
 		CueCards[state - 1].ManageCueCard(false);
 	}
@@ -45,9 +45,17 @@ void CueCardLocation::CycleCueCard()
 
 void CueCardLocation::LoadCueCard()
 {
-	if (state != 0)
+	if (state != 0 && state <= CueCards.size())
 	{
 		CueCards[state - 1].ManageCueCard(true);
+	}
+}
+
+void CueCardLocation::UnloadCueCard()
+{
+	if (state != 0 && state <= CueCards.size())
+	{
+		CueCards[state - 1].ManageCueCard(false);
 	}
 }
 

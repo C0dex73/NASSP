@@ -124,3 +124,25 @@ void CueCardManager::LoadState(FILEHANDLE scn)
 		}
 	}
 }
+
+void CueCardManager::GetStates(std::vector<unsigned> &states) const
+{
+	states.clear();
+	for (unsigned i = 0; i < CueCardLocations.size(); i++)
+		states.push_back(CueCardLocations[i].GetState());
+}
+
+void CueCardManager::SetStates(const std::vector<unsigned> &states)
+{
+	if (states.size() != CueCardLocations.size()) return;
+	for (unsigned i = 0; i < CueCardLocations.size(); i++)
+	{
+		unsigned cur = CueCardLocations[i].GetState();
+		if (cur != states[i])
+		{
+			if (cur != 0) CueCardLocations[i].UnloadCueCard();
+			CueCardLocations[i].SetState(states[i]);
+			CueCardLocations[i].LoadCueCard();
+		}
+	}
+}

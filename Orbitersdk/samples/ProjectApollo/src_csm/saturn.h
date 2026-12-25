@@ -72,6 +72,7 @@
 #define DIRECTINPUT_VERSION 0x0800
 #include "dinput.h"
 #include "vesim.h"
+#include "multiplayer.h"
 
 class MCC;
 class IU;
@@ -909,6 +910,7 @@ public:
 	void clbkDockEvent(int dock, OBJHANDLE connected);
 	bool clbkLoadGenericCockpit ();
 	bool clbkPanelMouseEvent(int id, int event, int mx, int my);
+	bool clbkPanelMouseEvent_Impl(int id, int event, int mx, int my);
 	bool clbkPanelRedrawEvent(int id, int event, SURFHANDLE surf);
 	void clbkMFDMode (int mfd, int mode);
 
@@ -925,6 +927,7 @@ public:
 	/// \param mjd Current MJD.
 	///
 	void clbkPostStep (double simt, double simdt, double mjd);
+	bool clbkDrawHUD (int mode, const HUDPAINTSPEC *hps, oapi::Sketchpad *skp);
 
 	///
 	/// \brief Orbiter timestep function.
@@ -938,6 +941,7 @@ public:
 	int clbkConsumeBufferedKey(DWORD key, bool down, char *kstate);
 	bool clbkLoadVC (int id);
 	bool clbkVCMouseEvent (int id, int event, VECTOR3 &p);
+	bool clbkVCMouseEvent_Impl (int id, int event, VECTOR3 &p);
 	bool clbkVCRedrawEvent (int id, int event, SURFHANDLE surf);
 	void clbkPostCreation();
 	void clbkVisualCreated (VISHANDLE vis, int refcount);
@@ -1311,6 +1315,51 @@ public:
 
 	void ClearMeshes();
 	void SetAnimations(double);
+
+	// Multiplayer (NASSP)
+	static void MP_OnPauseChanged(bool pause);
+	void MP_ClearActive();
+	void MP_Init();
+	void MP_PollAndSync(double simt, double simdt);
+	void MP_SendVcMouse(int id, int event, const VECTOR3 &p);
+	void MP_SendPanelMouse(int id, int event, int mx, int my);
+	void MP_SendDskyKey(int dskyId, int key, bool down);
+	void MP_SendSimpleAction(uint16_t action);
+	void MP_ApplyIncoming();
+	void MP_SendPhysicsAndTime();
+	void MP_SendTimeAccSync();
+	void MP_ApplyTimeAccSync(nasspmp::Buffer &buf);
+	void MP_ApplyTimeState(double missionTime, double timeAcc);
+	void MP_ReconcileMissionTime(double hostMissionTime, double timeAcc);
+	void MP_SendCueCardState();
+	void MP_ApplyCueCardState(nasspmp::Buffer &buf);
+	bool MP_ApplyCommand(nasspmp::MsgType type, nasspmp::Buffer &buf);
+	bool MP_IsClientSynced() const;
+	bool MP_IsHostSynced() const;
+	bool MP_IsClientEchoingInput() const;
+	bool MP_TrySendSemanticKey(DWORD key, bool down, char* kstate);
+	std::string MP_StatusLine() const;
+	uint32_t MP_ScenarioHash() const;
+	void MP_HandleVcMouseCommand(int id, int event, const VECTOR3 &p);
+	void MP_HandlePanelMouseCommand(int id, int event, int mx, int my, int panelId, int wideScreen);
+	void MP_HandleDskyKeyCommand(int dskyId, int key, bool down);
+	void MP_HandleSemanticKeyAction(int action, bool down);
+	void MP_HandleSimpleAction(uint16_t action);
+
+	uint64_t mpLastPhysMs = 0;
+	uint64_t mpLastVisualMs = 0;
+	uint64_t mpLastDirtyCheckMs = 0;
+	uint64_t mpLastTimeAccMs = 0;
+	double mpLastSentTimeAcc = 1.0;
+	double mpLastSentMissionTime = 0.0;
+	bool mpStarted = false;
+	bool mpWasSynced = false;
+	bool mpVisualDirty = true;
+	bool mpLastArrows = false;
+	bool mpInMouseDispatch = false;
+	bool mpHoldMissionTime = false;
+	int mpReplayPanelId = -1;
+	int mpReplayWideScreen = -1;
 	void DoMeshAnimation(AnimState &, UINT &, double, double);
 
 	void UpdatePointingArrow();

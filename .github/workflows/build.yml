@@ -1,0 +1,161 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-windows-x64:
+    name: Build Windows DLLs (Release|x64)
+    runs-on: windows-2022
+
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download Orbiter/NASSP build dependencies (PA-Items)
+        run: |
+          $url = "http://mariel.lunar-tokyo.net/PA-Items-Orbiter2016.zip"
+          Write-Host "Downloading $url"
+          Invoke-WebRequest -Uri $url -OutFile PA-Items.zip
+          7z x PA-Items.zip -y
+          Remove-Item PA-Items.zip
+
+      - name: Overlay x64 Orbiter SDK (from repo)
+        run: |
+          # Replace 32-bit Orbiter SDK libs/includes with the x64 SDK for this Orbiter NG build.
+          7z x .github/builddeps/OrbiterSDK-x64.zip -y
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build projects
+        run: |
+          $ErrorActionPreference = "Stop"
+          $buildDir = "Orbitersdk/samples/ProjectApollo/Build/VC2017"
+          $props = @("/m", "/p:Configuration=Release", "/p:Platform=x64", "/p:PlatformToolset=v143", "/verbosity:minimal")
+
+          # Build static/library dependencies first
+          $lib = Join-Path $buildDir "PanelSDK.vcxproj"
+          if (Test-Path $lib) {
+            Write-Host "== Building PanelSDK =="
+            msbuild $lib @props
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+          # Build all other projects
+          $projects = Get-ChildItem (Join-Path $buildDir "*.vcxproj") | Where-Object { $_.Name -ne "PanelSDK.vcxproj" }
+          foreach ($p in $projects) {
+            Write-Host "== Building $($p.Name) =="
+            msbuild $p.FullName @props
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Collect complete NASSP install files (Orbiter root layout)
+        run: |
+          $ErrorActionPreference = "Stop"
+          $package = "artifacts\install"
+          if (Test-Path $package) { Remove-Item -Recurse -Force $package }
+          New-Item -ItemType Directory -Force -Path $package | Out-Null
+
+          # NASSP is installed by extracting an archive directly into the Orbiter
+          # root folder, so every path inside the artifact must already be relative
+          # to the Orbiter root (Config/, Meshes/, Modules/..., etc.).
+          # Only copy tracked runtime directories; Orbitersdk sources, CI files and
+          # repository docs are not part of an Orbiter installation.
+          $installDirs = @('Config', 'Doc', 'Html', 'Meshes', 'Missions', 'Scenarios', 'Script', 'Sound', 'Textures', 'XRSound')
+          # Obsolete local overrides left in the repository: they are not shipped by
+          # NASSP and would shadow standard Orbiter/NASSP configs if installed.
+          $excluded = @(
+            'Config\ProjectApollo\Earth.cfg'
+            'Config\ProjectApollo\Earth\Base\Canaveral.cfg'
+            'Config\ProjectApollo\Sol.cfg'
+          )
+
+          $files = git ls-files
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($f in $files) {
+            $relative = $f -replace '/', '\'
+            $root = ($relative -split '\\')[0]
+            if ($root -notin $installDirs -or $relative -in $excluded) { continue }
+            $dest = Join-Path $package $relative
+            New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
+            Copy-Item -LiteralPath $relative -Destination $dest -Force
+          }
+
+          # The x64 vcxproj <OutputFile> entries write DLLs directly to Modules\ at
+          # the repository root (Modules\ProjectApollo, Modules\Plugin, Modules\Startup),
+          # which is already the layout expected inside the Orbiter root folder.
+          # Derive the exact DLL list from those project files so no unrelated DLLs
+          # from the extracted build dependencies are packaged, and preserve the
+          # module subdirectories instead of flattening them into the archive root.
+          $repoRoot = (Get-Location).Path.TrimEnd('\')
+          $vcxprojDir = 'Orbitersdk\samples\ProjectApollo\Build\VC2017'
+          $x64Out = Join-Path $repoRoot (Join-Path $vcxprojDir 'x64\Release')
+          $nsUri = 'http://schemas.microsoft.com/developer/msbuild/2003'
+          $dllPaths = [System.Collections.Generic.HashSet[string]]::new()
+          foreach ($proj in Get-ChildItem -LiteralPath $vcxprojDir -Filter *.vcxproj -File) {
+            $doc = New-Object System.Xml.XmlDocument
+            $doc.Load($proj.FullName)
+            $ns = New-Object System.Xml.XmlNamespaceManager($doc.NameTable)
+            $ns.AddNamespace('msb', $nsUri)
+            $nodes = $doc.SelectNodes('//msb:ItemDefinitionGroup[contains(@Condition, "Release|x64")]/msb:Link/msb:OutputFile', $ns)
+            foreach ($node in $nodes) {
+              $outFile = $node.InnerText.Trim() -replace '/', '\'
+              if ($outFile -match '^\.\.\\\.\.\\\.\.\\\.\.\\\.\.\\Modules\\(.+\.dll)$') {
+                [void]$dllPaths.Add($Matches[1])
+              }
+            }
+          }
+          foreach ($relative in $dllPaths) {
+            # The linker writes directly to Modules\<subdir>, while MSBuild also copies
+            # the DLL to its default x64\Release output folder. Prefer the linker output
+            # (which preserves the Module subdirectory) and fall back to x64\Release by
+            # DLL name so Plugin/Startup modules keep their intended destination.
+            $src = Join-Path $repoRoot ("Modules\" + $relative)
+            if (-not (Test-Path -LiteralPath $src -PathType Leaf)) {
+              $src = Join-Path $x64Out (Split-Path $relative -Leaf)
+            }
+            if (-not (Test-Path -LiteralPath $src -PathType Leaf)) {
+              throw "Expected built DLL missing: Modules\$relative"
+            }
+            $dest = Join-Path $package ("Modules\" + $relative)
+            New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
+            Copy-Item -LiteralPath $src -Destination $dest -Force
+          }
+
+          # Match the version marker shipped by NASSP releases.
+          Set-Content -LiteralPath (Join-Path $package "NASSP_VERSION.txt") -NoNewline -Value "NASSP-Fork-x64-$env:GITHUB_SHA"
+
+          # Sanity-check that the archive is a complete, correctly laid out install.
+          $required = @(
+            'Config\ProjectApollo\NASSPKeymap.cfg'
+            'Meshes\ProjectApollo\CM.msh'
+            'Modules\ProjectApollo\LEM.dll'
+            'Modules\Plugin\ProjectApolloMFD.dll'
+            'Modules\Startup\ProjectApolloConfigurator.dll'
+            'Scenarios\Project Apollo - NASSP\Description.txt'
+            'NASSP_VERSION.txt'
+          )
+          foreach ($r in $required) {
+            if (-not (Test-Path -LiteralPath (Join-Path $package $r))) {
+              throw "Missing required install file: $r"
+            }
+          }
+          $dllCount = @(Get-ChildItem -LiteralPath $package -Recurse -Filter *.dll -File).Count
+          if ($dllCount -lt 30) { throw "Only $dllCount DLLs packaged; build outputs were not collected" }
+
+          Write-Host "== Packaged $dllCount DLLs and $(@(Get-ChildItem -LiteralPath $package -Recurse -File).Count) total files =="
+          Get-ChildItem -LiteralPath $package -Recurse -File | Select-Object -ExpandProperty FullName
+
+      - name: Upload NASSP install archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: nassp-modules-x64-${{ github.sha }}
+          path: artifacts/install
+          if-no-files-found: error

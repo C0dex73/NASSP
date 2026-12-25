@@ -39,13 +39,16 @@ public:
 	void CycleCueCard();
 	//Update visible state of cue card
 	void LoadCueCard();
+	//Hide currently displayed cue card without changing state
+	void UnloadCueCard();
 	//Called when meshes were deleted externally
 	void ResetMeshIndizes();
 	//Get vector of all mesh indices
 	void GetMeshIndexList(std::vector<UINT> &vec);
 
-	unsigned GetState() { return state; }
-	void SetState(unsigned s) { state = s; }
+	unsigned GetState() const { return state; }
+	void SetState(unsigned s) { state = s <= CueCards.size() ? s : 0; }
+	unsigned GetCueCardCount() const { return (unsigned)CueCards.size(); }
 
 	//Vessel pointer
 	VESSEL *V();

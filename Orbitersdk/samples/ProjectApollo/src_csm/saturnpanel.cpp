@@ -679,6 +679,8 @@ void Saturn::InitPanel (int panel)
 // 2 = 16:9
 
 int Saturn::GetRenderViewportIsWideScreen() {
+	if (mpReplayWideScreen >= 0)
+		return mpReplayWideScreen;
 	unsigned long w, h;
 	oapiGetViewportSize(&w, &h);
 	if (((double)w) / ((double)h) < 1.47)
@@ -3589,6 +3591,44 @@ DLLCLBK void ExitModule(HINSTANCE hDll) {
 }
 
 bool Saturn::clbkPanelMouseEvent (int id, int event, int mx, int my)
+{
+	nasspmp::Trace("PANEL_MOUSE id=%d event=%d mx=%d my=%d echo=%d", id, event, mx, my, MP_IsClientEchoingInput() ? 1 : 0);
+	// MFD selections/buttons and camera-panel switches are local to each client.
+	switch (id) {
+	case AID_MFDMAINLEFT:
+	case AID_MFDMAINRIGHT:
+	case AID_MFDGNLEFT:
+	case AID_MFDGNUSER1:
+	case AID_MFDGNUSER2:
+	case AID_MFDGNRIGHT:
+	case AID_MFDDOCK:
+	case AID_MFDDOCK_POWER:
+	case AID_SWITCHTO_TELESCOPE1:
+	case AID_SWITCHTO_TELESCOPE2:
+	case AID_SWITCHTO_SEXTANT1:
+	case AID_SWITCHTO_SEXTANT2:
+		return clbkPanelMouseEvent_Impl(id, event, mx, my);
+	default:
+		break;
+	}
+
+	// On a synced client, forward the raw event to the host and also apply it
+	// locally: transient states of spring-loaded/push buttons drive both the
+	// local panel animation and the local checklist auto-completion, while the
+	// host remains authoritative via PhysicsSync/CueCardSync.
+	// Only the outermost call sends, so nested forwarding (e.g. optics cover ->
+	// optics DSKY in clbkPanelMouseEvent_Impl) isn't transmitted twice.
+	if (!mpInMouseDispatch) {
+		MP_SendPanelMouse(id, event, mx, my);
+	}
+	const bool wasDispatching = mpInMouseDispatch;
+	mpInMouseDispatch = true;
+	const bool ret = clbkPanelMouseEvent_Impl(id, event, mx, my);
+	mpInMouseDispatch = wasDispatching;
+	return ret;
+}
+
+bool Saturn::clbkPanelMouseEvent_Impl (int id, int event, int mx, int my)
 
 {
 	static int ctrl = 0;
@@ -3813,7 +3853,7 @@ bool Saturn::clbkPanelMouseEvent (int id, int event, int mx, int my)
 
 	case AID_SWITCHTO_TELESCOPE1:
 	case AID_SWITCHTO_TELESCOPE2:
-		if (event == PANEL_MOUSE_LBDOWN) { 
+		if (mpReplayPanelId < 0 && event == PANEL_MOUSE_LBDOWN) {
 			PanelId = SATPANEL_TELESCOPE;
 			CheckPanelIdInTimestep = true;
 		}
@@ -3821,7 +3861,7 @@ bool Saturn::clbkPanelMouseEvent (int id, int event, int mx, int my)
 
 	case AID_SWITCHTO_SEXTANT1:
 	case AID_SWITCHTO_SEXTANT2:
-		if (event == PANEL_MOUSE_LBDOWN) { 
+		if (mpReplayPanelId < 0 && event == PANEL_MOUSE_LBDOWN) {
 			PanelId = SATPANEL_SEXTANT;
 			CheckPanelIdInTimestep = true;
 		}
@@ -4147,6 +4187,8 @@ void Saturn::FuelCellReactantsSwitchToggled(TwoPositionSwitch *s, CircuitBrakerS
 
 void Saturn::PanelRefreshForwardHatch() {
 
+	if (mpReplayPanelId >= 0) return;
+
 	if (InPanel && PanelId == SATPANEL_TUNNEL) {
 		if (oapiCameraInternal()) {
 			oapiSetPanel(SATPANEL_TUNNEL);
@@ -4163,6 +4205,8 @@ void Saturn::PanelRefreshForwardHatch() {
 }
 
 void Saturn::PanelRefreshSideHatch() {
+
+	if (mpReplayPanelId >= 0) return;
 
 	if (InPanel && PanelId == SATPANEL_HATCH_WINDOW) {
 		if (oapiCameraInternal()) {

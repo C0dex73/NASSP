@@ -31,6 +31,7 @@
 #include "lmresource.h"
 
 #include "nasspdefs.h"
+#include "nassp_keys.h"
 #include "nasspsound.h"
 
 #include "soundlib.h"
@@ -865,9 +866,9 @@ int LEM::clbkConsumeDirectKey(char* kstate)
 	// Only override these keys if the user is holding no modifier keys, Alt only, or Ctrl + Alt.
 	if (GetAttitudeMode() == ATTITUDEMODE::ATTMODE_ROT && !(KEYMOD_CONTROL(kstate) && !KEYMOD_ALT(kstate)) && !KEYMOD_SHIFT(kstate)) {
 		// Possible deflection amounts are:
-		// No key modifiers: 11.5° (max proportional rate, but not hardover)
-		// Alt: 13° (full deflection, triggering hardover switches)
-		// Ctrl + Alt: 0.75° (triggering out-of-detent switches, but not commanding thrust)
+		// No key modifiers: 11.5ï¿½ (max proportional rate, but not hardover)
+		// Alt: 13ï¿½ (full deflection, triggering hardover switches)
+		// Ctrl + Alt: 0.75ï¿½ (triggering out-of-detent switches, but not commanding thrust)
 		double deflectionDegrees = KEYMOD_ALT(kstate) ? KEYMOD_CONTROL(kstate) ? 0.75 : 13.0 : 11.5;
 		double deflectionPercent = deflectionDegrees / 13.0;
 
@@ -900,191 +901,105 @@ int LEM::clbkConsumeBufferedKey(DWORD key, bool down, char *keystate) {
 
 	if (enableVESIM) vesim.clbkConsumeBufferedKey(key, down, keystate);
 
+	NASSPKeyMap &km = NASSPKeyMap::Get();
+	km.EnsureLoaded();
+
 	// Help key for CueCard Arrows
-	if (KEYMOD_LCONTROL(keystate)) {
+	if (km.Match(NK_TOGGLE_CUECARDS, key, keystate)) {
 		if (down) {
-			switch (key) {
-			case OAPI_KEY_H:
-				if (InVC && oapiCameraInternal())
-				{
-					if (ViewCueCardArrows == true) {
-						ViewCueCardArrows = false;
-					}
-					else {
-						ViewCueCardArrows = true;
-					}
-					return 1;
+			if (InVC && oapiCameraInternal())
+			{
+				if (ViewCueCardArrows == true) {
+					ViewCueCardArrows = false;
 				}
+				else {
+					ViewCueCardArrows = true;
+				}
+				return 1;
 			}
 		}
 	}
 
 	// DS20060404 Allow keys to control DSKY like in the CM
-	if (KEYMOD_SHIFT(keystate) && !KEYMOD_CONTROL(keystate) && !KEYMOD_ALT(keystate)) {
-		// Do DSKY stuff
+	{
 		DSKYPushSwitch* dskyKeyChanged = nullptr;
-		switch (key) {
-			case OAPI_KEY_DECIMAL:
-				dskyKeyChanged = &DskySwitchClear;
-				break;
-			case OAPI_KEY_PRIOR:
-				dskyKeyChanged = &DskySwitchReset;
-				break;
-			case OAPI_KEY_HOME:
-				dskyKeyChanged = &DskySwitchKeyRel;
-				break;
-			case OAPI_KEY_NUMPADENTER:
-				dskyKeyChanged = &DskySwitchEnter;
-				break;
-			case OAPI_KEY_DIVIDE:
-				dskyKeyChanged = &DskySwitchVerb;
-				break;
-			case OAPI_KEY_MULTIPLY:
-				dskyKeyChanged = &DskySwitchNoun;
-				break;
-			case OAPI_KEY_ADD:
-				dskyKeyChanged = &DskySwitchPlus;
-				break;
-			case OAPI_KEY_SUBTRACT:
-				dskyKeyChanged = &DskySwitchMinus;
-				break;
-			case OAPI_KEY_END:
-				dskyKeyChanged = &DskySwitchProceed;
-				break;
-			case OAPI_KEY_NUMPAD1:
-				dskyKeyChanged = &DskySwitchOne;
-				break;
-			case OAPI_KEY_NUMPAD2:
-				dskyKeyChanged = &DskySwitchTwo;
-				break;
-			case OAPI_KEY_NUMPAD3:
-				dskyKeyChanged = &DskySwitchThree;
-				break;
-			case OAPI_KEY_NUMPAD4:
-				dskyKeyChanged = &DskySwitchFour;
-				break;
-			case OAPI_KEY_NUMPAD5:
-				dskyKeyChanged = &DskySwitchFive;
-				break;
-			case OAPI_KEY_NUMPAD6:
-				dskyKeyChanged = &DskySwitchSix;
-				break;
-			case OAPI_KEY_NUMPAD7:
-				dskyKeyChanged = &DskySwitchSeven;
-				break;
-			case OAPI_KEY_NUMPAD8:
-				dskyKeyChanged = &DskySwitchEight;
-				break;
-			case OAPI_KEY_NUMPAD9:
-				dskyKeyChanged = &DskySwitchNine;
-				break;
-			case OAPI_KEY_NUMPAD0:
-				dskyKeyChanged = &DskySwitchZero;
-				break;
-		}
+		if (km.Match(NK_DSKY_CLR, key, keystate)) dskyKeyChanged = &DskySwitchClear;
+		else if (km.Match(NK_DSKY_RSET, key, keystate)) dskyKeyChanged = &DskySwitchReset;
+		else if (km.Match(NK_DSKY_KEYREL, key, keystate)) dskyKeyChanged = &DskySwitchKeyRel;
+		else if (km.Match(NK_DSKY_ENTR, key, keystate)) dskyKeyChanged = &DskySwitchEnter;
+		else if (km.Match(NK_DSKY_VERB, key, keystate)) dskyKeyChanged = &DskySwitchVerb;
+		else if (km.Match(NK_DSKY_NOUN, key, keystate)) dskyKeyChanged = &DskySwitchNoun;
+		else if (km.Match(NK_DSKY_PLUS, key, keystate)) dskyKeyChanged = &DskySwitchPlus;
+		else if (km.Match(NK_DSKY_MINUS, key, keystate)) dskyKeyChanged = &DskySwitchMinus;
+		else if (km.Match(NK_DSKY_PRO, key, keystate)) dskyKeyChanged = &DskySwitchProceed;
+		else if (km.Match(NK_DSKY_1, key, keystate)) dskyKeyChanged = &DskySwitchOne;
+		else if (km.Match(NK_DSKY_2, key, keystate)) dskyKeyChanged = &DskySwitchTwo;
+		else if (km.Match(NK_DSKY_3, key, keystate)) dskyKeyChanged = &DskySwitchThree;
+		else if (km.Match(NK_DSKY_4, key, keystate)) dskyKeyChanged = &DskySwitchFour;
+		else if (km.Match(NK_DSKY_5, key, keystate)) dskyKeyChanged = &DskySwitchFive;
+		else if (km.Match(NK_DSKY_6, key, keystate)) dskyKeyChanged = &DskySwitchSix;
+		else if (km.Match(NK_DSKY_7, key, keystate)) dskyKeyChanged = &DskySwitchSeven;
+		else if (km.Match(NK_DSKY_8, key, keystate)) dskyKeyChanged = &DskySwitchEight;
+		else if (km.Match(NK_DSKY_9, key, keystate)) dskyKeyChanged = &DskySwitchNine;
+		else if (km.Match(NK_DSKY_0, key, keystate)) dskyKeyChanged = &DskySwitchZero;
+		else goto not_lem_dsky;
 
-		// Direction-specific code, handle DSKY key presses if any.
-		if (down) {
-			// KEY DOWN
-			if (dskyKeyChanged != nullptr) {
+		if (dskyKeyChanged != nullptr) {
+			if (down) {
 				dskyKeyChanged->SetHeld(true);
 				dskyKeyChanged->SetState(PUSHBUTTON_PUSHED);
-			}
-		} else {
-			// KEY UP
-			if (dskyKeyChanged != nullptr) {
-				// Doing SwitchTo instead of SetState prevents a second click on key up.
+			} else {
 				dskyKeyChanged->SetHeld(false);
 				dskyKeyChanged->SwitchTo(PUSHBUTTON_UNPUSHED);
 			}
 		}
 		return 0;
 	}
+not_lem_dsky:
 
-	if (KEYMOD_CONTROL(keystate) && !KEYMOD_ALT(keystate) && !KEYMOD_SHIFT(keystate)) {
+	{
 		// Do DEDA stuff
 		DEDAPushSwitch* dedaKeyChanged = nullptr;
-		switch (key) {
-			case OAPI_KEY_DECIMAL:
-				dedaKeyChanged = &DedaSwitchClear;
-				break;
-			case OAPI_KEY_NUMPADENTER:
-				dedaKeyChanged = &DedaSwitchEnter;
-				break;
-			case OAPI_KEY_PRIOR:
-				dedaKeyChanged = &DedaSwitchHold;
-				break;
-			case OAPI_KEY_MULTIPLY:
-				dedaKeyChanged = &DedaSwitchReadOut;
-				break;
-			case OAPI_KEY_ADD:
-				dedaKeyChanged = &DedaSwitchPlus;
-				break;
-			case OAPI_KEY_SUBTRACT:
-				dedaKeyChanged = &DedaSwitchMinus;
-				break;
-			case OAPI_KEY_NUMPAD1:
-				dedaKeyChanged = &DedaSwitchOne;
-				break;
-			case OAPI_KEY_NUMPAD2:
-				dedaKeyChanged = &DedaSwitchTwo;
-				break;
-			case OAPI_KEY_NUMPAD3:
-				dedaKeyChanged = &DedaSwitchThree;
-				break;
-			case OAPI_KEY_NUMPAD4:
-				dedaKeyChanged = &DedaSwitchFour;
-				break;
-			case OAPI_KEY_NUMPAD5:
-				dedaKeyChanged = &DedaSwitchFive;
-				break;
-			case OAPI_KEY_NUMPAD6:
-				dedaKeyChanged = &DedaSwitchSix;
-				break;
-			case OAPI_KEY_NUMPAD7:
-				dedaKeyChanged = &DedaSwitchSeven;
-				break;
-			case OAPI_KEY_NUMPAD8:
-				dedaKeyChanged = &DedaSwitchEight;
-				break;
-			case OAPI_KEY_NUMPAD9:
-				dedaKeyChanged = &DedaSwitchNine;
-				break;
-			case OAPI_KEY_NUMPAD0:
-				dedaKeyChanged = &DedaSwitchZero;
-				break;
-			case OAPI_KEY_D:
-				// Orbiter undocking messes with our undocking system. We consume the keybind here to block it.
-				// This won't work if the user has changed this keybind. Unfortunately Orbiter does not export the keymap through the API (yet). :(
-				return 1;
+		if (km.Match(NK_LEM_DEDA_CLR, key, keystate)) dedaKeyChanged = &DedaSwitchClear;
+		else if (km.Match(NK_LEM_DEDA_ENTR, key, keystate)) dedaKeyChanged = &DedaSwitchEnter;
+		else if (km.Match(NK_LEM_DEDA_HOLD, key, keystate)) dedaKeyChanged = &DedaSwitchHold;
+		else if (km.Match(NK_LEM_DEDA_READOUT, key, keystate)) dedaKeyChanged = &DedaSwitchReadOut;
+		else if (km.Match(NK_LEM_DEDA_PLUS, key, keystate)) dedaKeyChanged = &DedaSwitchPlus;
+		else if (km.Match(NK_LEM_DEDA_MINUS, key, keystate)) dedaKeyChanged = &DedaSwitchMinus;
+		else if (km.Match(NK_LEM_DEDA_1, key, keystate)) dedaKeyChanged = &DedaSwitchOne;
+		else if (km.Match(NK_LEM_DEDA_2, key, keystate)) dedaKeyChanged = &DedaSwitchTwo;
+		else if (km.Match(NK_LEM_DEDA_3, key, keystate)) dedaKeyChanged = &DedaSwitchThree;
+		else if (km.Match(NK_LEM_DEDA_4, key, keystate)) dedaKeyChanged = &DedaSwitchFour;
+		else if (km.Match(NK_LEM_DEDA_5, key, keystate)) dedaKeyChanged = &DedaSwitchFive;
+		else if (km.Match(NK_LEM_DEDA_6, key, keystate)) dedaKeyChanged = &DedaSwitchSix;
+		else if (km.Match(NK_LEM_DEDA_7, key, keystate)) dedaKeyChanged = &DedaSwitchSeven;
+		else if (km.Match(NK_LEM_DEDA_8, key, keystate)) dedaKeyChanged = &DedaSwitchEight;
+		else if (km.Match(NK_LEM_DEDA_9, key, keystate)) dedaKeyChanged = &DedaSwitchNine;
+		else if (km.Match(NK_LEM_DEDA_0, key, keystate)) dedaKeyChanged = &DedaSwitchZero;
+		else if (KEYMOD_CONTROL(keystate) && !KEYMOD_ALT(keystate) && !KEYMOD_SHIFT(keystate) && key == km.Key(NK_BLOCK_ORBITER_UNDOCK)) {
+			// Orbiter undocking messes with our undocking system. We consume the keybind here to block it.
+			// This won't work if the user has changed this keybind. Unfortunately Orbiter does not export the keymap through the API (yet). :(
+			return 1;
 		}
+		else goto not_lem_deda;
 
-		// Direction-specific code, handle DEDA key presses if any.
-		if (down) {
-			// KEY DOWN
-			if (dedaKeyChanged != nullptr) {
+		if (dedaKeyChanged != nullptr) {
+			if (down) {
 				dedaKeyChanged->SetHeld(true);
 				dedaKeyChanged->SetState(PUSHBUTTON_PUSHED);
-			}
-		} else {
-			// KEY UP
-			if (dedaKeyChanged != nullptr) {
-				// Doing SwitchTo instead of SetState prevents a second click on key up.
+			} else {
 				dedaKeyChanged->SetHeld(false);
 				dedaKeyChanged->SwitchTo(PUSHBUTTON_UNPUSHED);
 			}
 		}
 		return 0;
 	}
+not_lem_deda:
 
-	if (!KEYMOD_SHIFT(keystate) && KEYMOD_CONTROL(keystate) && KEYMOD_ALT(keystate))
+	if (km.Match(NK_QUICKSAVE, key, keystate))
 	{
 		if (down) {
-			switch (key) {
-			case OAPI_KEY_S:
-				QuicksaveScenario();
-				break;
-			}
+			QuicksaveScenario();
 		}
 		return 0;
 	}
@@ -1092,171 +1007,89 @@ int LEM::clbkConsumeBufferedKey(DWORD key, bool down, char *keystate) {
 	if (!KEYMOD_SHIFT(keystate) && !KEYMOD_CONTROL(keystate) && KEYMOD_ALT(keystate))
 	{
 		if (down) {
-			switch (key) {
-			case OAPI_KEY_O:
+			if (km.Match(NK_ORDEAL_SLEW_UP, key, keystate)) {
 				ORDEALSlewSwitch.SwitchTo(THREEPOSSWITCH_UP, true);
-				break;
-			case OAPI_KEY_L:
+			} else if (km.Match(NK_ORDEAL_SLEW_DOWN, key, keystate)) {
 				ORDEALSlewSwitch.SwitchTo(THREEPOSSWITCH_DOWN, true);
-				break;
 			}
 		} else {
-			switch (key) {
-			case OAPI_KEY_O:
-			case OAPI_KEY_L:
+			if (km.Match(NK_ORDEAL_SLEW_UP, key, keystate) || km.Match(NK_ORDEAL_SLEW_DOWN, key, keystate)) {
 				ORDEALSlewSwitch.SwitchTo(THREEPOSSWITCH_CENTER, true);
-				break;
 			}
 		}
 	}
 
 	if (down){
-		switch(key){
-			// Valid shaft positions should be:
-			// 000.00  00 (F) 
-			// 057.30  60 (R)
-			// 114.59 120 (Rr)
-			// 171.89 180 (CL)
-			// 229.18 240 (Lr)
-			// 286.48 300 (L)
-
-			case OAPI_KEY_A:
-				optics.OpticsShaft--;
-				if (optics.OpticsShaft < 0) {
-					optics.OpticsShaft = 5; // Clobber
-				}
-				//Load panel to trigger change of the default camera direction
-				if (PanelId == LMPANEL_AOTZOOM)
-				{
-					oapiSetPanel(LMPANEL_AOTZOOM);
-				}
-				break;
-
-			case OAPI_KEY_D:
-				optics.OpticsShaft++;
-				if (optics.OpticsShaft > 5) {
-					optics.OpticsShaft = 0; // Clobber
-				}
-				//Load panel to trigger change of the default camera direction
-				if (PanelId == LMPANEL_AOTZOOM)
-				{
-					oapiSetPanel(LMPANEL_AOTZOOM);
-				}
-				break;
-
-			case OAPI_KEY_W:
-				if (AOTReticleDetent.GetState() == 0)
-				{
-					optics.ReticleMoved = 0.52;  //Fast Rate (about 30 deg/sec)
-
-					if (KEYMOD_ALT(keystate)) {
-						optics.ReticleMoved = 0.01;  //Slow Rate (about 0.5 deg/sec)
-					}
-				}
-				break;
-
-			case OAPI_KEY_S:
-				if (AOTReticleDetent.GetState() == 0)
-				{
-					optics.ReticleMoved = -0.52;  //Fast Rate (about 30 deg/sec)
-
-					if (KEYMOD_ALT(keystate)) {
-						optics.ReticleMoved = -0.01;  //Slow Rate (about 0.5 deg/sec)
-					}
-				}
-				break;
-
-			case OAPI_KEY_Q:
-				agc.SetInputChannelBit(016, MarkX, 1);  // Mark X
-				break;
-			case OAPI_KEY_Y:
-				agc.SetInputChannelBit(016, MarkY, 1);  // Mark Y
-				break;
-			case OAPI_KEY_E:
-				agc.SetInputChannelBit(016, MarkReject_LM, 1);  // Mark Reject
-				break;
-			case OAPI_KEY_MINUS:
-				//increase descent rate
-				agc.SetInputChannelBit(016, DescendMinus, 1);
-				break;
-			case OAPI_KEY_EQUALS:
-				//decrease descent rate
-				agc.SetInputChannelBit(016, DescendPlus, 1);
-				break;
-
-			case OAPI_KEY_NUMPAD0:
-				//TTCA Throttle up
-				ttca_throttle_vel = 1;
-				break;
-			case OAPI_KEY_DECIMAL:
-				//TTCA Throttle down
-				ttca_throttle_vel = -1;
-				break;
-
-			case OAPI_KEY_K:
-				//Mode Control PGNS - cycle between Auto & Att Hold
-				if (ModeControlPGNSSwitch.GetState() < 2) {
-					ModeControlPGNSSwitch.SetState(2);
-				} else {
-					ModeControlPGNSSwitch.SetState(1);
-				}
-				break;
-
-			case OAPI_KEY_M:
-				//Throttle Control - cycle between Auto & Man
-				if (THRContSwitch.GetState() < 1) {
-					THRContSwitch.SetState(1);
-				} else {
-					THRContSwitch.SetState(0);
-				}
-				break;
-
+		if (km.Match(NK_LEM_AOT_SHAFT_LEFT, key, keystate)) {
+			optics.OpticsShaft--;
+			if (optics.OpticsShaft < 0) { optics.OpticsShaft = 5; }
+			if (PanelId == LMPANEL_AOTZOOM) { oapiSetPanel(LMPANEL_AOTZOOM); }
+		} else if (km.Match(NK_LEM_AOT_SHAFT_RIGHT, key, keystate)) {
+			optics.OpticsShaft++;
+			if (optics.OpticsShaft > 5) { optics.OpticsShaft = 0; }
+			if (PanelId == LMPANEL_AOTZOOM) { oapiSetPanel(LMPANEL_AOTZOOM); }
+		} else if (km.Match(NK_LEM_AOT_RETICLE_UP, key, keystate)) {
+			if (AOTReticleDetent.GetState() == 0)
+			{
+				optics.ReticleMoved = 0.52;  //Fast Rate (about 30 deg/sec)
+				if (KEYMOD_ALT(keystate)) { optics.ReticleMoved = 0.01; }
+			}
+		} else if (km.Match(NK_LEM_AOT_RETICLE_DOWN, key, keystate)) {
+			if (AOTReticleDetent.GetState() == 0)
+			{
+				optics.ReticleMoved = -0.52;  //Fast Rate (about 30 deg/sec)
+				if (KEYMOD_ALT(keystate)) { optics.ReticleMoved = -0.01; }
+			}
+		} else if (km.Match(NK_LEM_MARK_X, key, keystate)) {
+			agc.SetInputChannelBit(016, MarkX, 1);  // Mark X
+		} else if (km.Match(NK_LEM_MARK_Y, key, keystate)) {
+			agc.SetInputChannelBit(016, MarkY, 1);  // Mark Y
+		} else if (km.Match(NK_LEM_MARK_REJECT, key, keystate)) {
+			agc.SetInputChannelBit(016, MarkReject_LM, 1);  // Mark Reject
+		} else if (km.Match(NK_LEM_DESCENT_RATE_PLUS, key, keystate)) {
+			agc.SetInputChannelBit(016, DescendMinus, 1);
+		} else if (km.Match(NK_LEM_DESCENT_RATE_MINUS, key, keystate)) {
+			agc.SetInputChannelBit(016, DescendPlus, 1);
+		} else if (km.Match(NK_LEM_TTCA_THROTTLE_UP, key, keystate)) {
+			ttca_throttle_vel = 1;
+		} else if (km.Match(NK_LEM_TTCA_THROTTLE_DOWN, key, keystate)) {
+			ttca_throttle_vel = -1;
+		} else if (km.Match(NK_LEM_MODE_CONTROL_PGNS, key, keystate)) {
+			if (ModeControlPGNSSwitch.GetState() < 2) { ModeControlPGNSSwitch.SetState(2); } else { ModeControlPGNSSwitch.SetState(1); }
+		} else if (km.Match(NK_LEM_THROTTLE_CONTROL, key, keystate)) {
+			if (THRContSwitch.GetState() < 1) { THRContSwitch.SetState(1); } else { THRContSwitch.SetState(0); }
 		}
 	}else{
-		switch(key){
-			case OAPI_KEY_W:
-			case OAPI_KEY_S:
-				optics.ReticleMoved = 0;
-				break;
-			case OAPI_KEY_Q:
-				agc.SetInputChannelBit(016, MarkX, 0);  // Mark X
-				break;
-			case OAPI_KEY_Y:
-				agc.SetInputChannelBit(016, MarkY, 0);  // Mark Y
-				break;
-			case OAPI_KEY_E:
-				agc.SetInputChannelBit(016, MarkReject_LM, 0);  // Mark Reject
-				break;
-			case OAPI_KEY_MINUS:
-				//increase descent rate
-				agc.SetInputChannelBit(016, DescendMinus, 0);
-				Sclick.play();
-				break;
-			case OAPI_KEY_EQUALS:
-				//decrease descent rate
-				agc.SetInputChannelBit(016, DescendPlus, 0);
-				Sclick.play();
-				break;
-
-			case OAPI_KEY_NUMPAD0:
-				ttca_throttle_vel = 0;
-				break;
-			case OAPI_KEY_DECIMAL:
-				ttca_throttle_vel = 0;
-				break;
+		if (km.Match(NK_LEM_AOT_RETICLE_UP, key, keystate) || km.Match(NK_LEM_AOT_RETICLE_DOWN, key, keystate)) {
+			optics.ReticleMoved = 0;
+		} else if (km.Match(NK_LEM_MARK_X, key, keystate)) {
+			agc.SetInputChannelBit(016, MarkX, 0);
+		} else if (km.Match(NK_LEM_MARK_Y, key, keystate)) {
+			agc.SetInputChannelBit(016, MarkY, 0);
+		} else if (km.Match(NK_LEM_MARK_REJECT, key, keystate)) {
+			agc.SetInputChannelBit(016, MarkReject_LM, 0);
+		} else if (km.Match(NK_LEM_DESCENT_RATE_PLUS, key, keystate)) {
+			agc.SetInputChannelBit(016, DescendMinus, 0);
+			Sclick.play();
+		} else if (km.Match(NK_LEM_DESCENT_RATE_MINUS, key, keystate)) {
+			agc.SetInputChannelBit(016, DescendPlus, 0);
+			Sclick.play();
+		} else if (km.Match(NK_LEM_TTCA_THROTTLE_UP, key, keystate)) {
+			ttca_throttle_vel = 0;
+		} else if (km.Match(NK_LEM_TTCA_THROTTLE_DOWN, key, keystate)) {
+			ttca_throttle_vel = 0;
 		}
-
 	}
 
-	if ((down) && (key == OAPI_KEY_F)) {
+	if ((down) && km.Match(NK_TOGGLE_FLASHLIGHT, key, keystate)) {
 		ToggleFlashlight();
 	}
 	//No Shift or Ctrl processing below here
 	if (KEYMOD_SHIFT(keystate) || KEYMOD_CONTROL(keystate)) {
-		return 0; 
+		return 0;
 	}
 	//Engine Start Button
-	if (key == OAPI_KEY_ADD)
+	if (km.Match(NK_LEM_ENGINE_START, key, keystate))
 	{
 		if (down)
 		{
@@ -1278,7 +1111,7 @@ int LEM::clbkConsumeBufferedKey(DWORD key, bool down, char *keystate) {
 		return 0;
 	}
 
-	// MCC CAPCOM interface key handling                                                                                                
+	// MCC CAPCOM interface key handling
 	if (down && !KEYMOD_SHIFT(keystate)) {
 		switch (key) {
 		case OAPI_KEY_TAB:
@@ -1298,58 +1131,34 @@ int LEM::clbkConsumeBufferedKey(DWORD key, bool down, char *keystate) {
 		}
 	}
 
-	switch (key) {
-
-	case OAPI_KEY_E:
+	if (km.Match(NK_LEM_MARK_REJECT, key, keystate)) {
 		return 0;
+	}
 
-	//
-	// Used by P64
-	//
-
-
-	case OAPI_KEY_COMMA:
-		// move landing site left
-		//agc.RedesignateTarget(1,1.0);
+	if (km.Match(NK_LEM_LANDING_LEFT, key, keystate)) {
 		ButtonClick();
 		return 1;
-
-	case OAPI_KEY_PERIOD:
-		// move landing site right
-		//agc.RedesignateTarget(1,-1.0);
+	}
+	if (km.Match(NK_LEM_LANDING_RIGHT, key, keystate)) {
 		ButtonClick();
 		return 1;
-
-	case OAPI_KEY_HOME:
-		//move the landing site downrange
-		//agc.RedesignateTarget(0,-1.0);
+	}
+	if (km.Match(NK_LEM_LANDING_FORWARD, key, keystate)) {
 		ButtonClick();
 		return 1;
-
-	case OAPI_KEY_END:
-		//move the landing site closer
-		//agc.RedesignateTarget(0,1.0);
+	}
+	if (km.Match(NK_LEM_LANDING_BACK, key, keystate)) {
 		ButtonClick();
 		return 1;
-
-	//
-	// Used by P66
-	//
-
-	case OAPI_KEY_MINUS:
-		//increase descent rate
-		//agc.ChangeDescentRate(-0.3077);
+	}
+	if (km.Match(NK_LEM_DESCENT_RATE_PLUS, key, keystate)) {
 		return 1;
+	}
+	if (km.Match(NK_LEM_DESCENT_RATE_MINUS, key, keystate)) {
+		return 1;
+	}
 
-	case OAPI_KEY_EQUALS:
-		//decrease descent rate
-		//agc.ChangeDescentRate(0.3077);
-		return 1;	
-
-	//
-	// Engine start and stop
-	//
-
+	switch (key) {
 	case OAPI_KEY_SUBTRACT:
 		//Engine Stop Button
 		CDRManualEngineStop.Push();

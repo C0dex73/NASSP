@@ -45,6 +45,9 @@ public:
 
 	void SaveState(FILEHANDLE scn);
 	void LoadState(FILEHANDLE scn);
+	// Network sync helpers (direct state snapshot without FILEHANDLE)
+	void GetStates(std::vector<unsigned> &states) const;
+	void SetStates(const std::vector<unsigned> &states);
 
 	VESSEL *V() { return vessel; }
 	VECTOR3 GetVCOffset();

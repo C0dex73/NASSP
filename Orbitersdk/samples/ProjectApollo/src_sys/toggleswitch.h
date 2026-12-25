@@ -33,6 +33,8 @@
 #include "nasspsound.h"
 
 #include <vector>
+#include <string>
+#include <utility>
 #include "cautionwarning.h"
 #include "powersource.h"
 #include "nasspdefs.h"
@@ -386,7 +388,7 @@ protected:
 	bool Active;
 	bool SwitchToggled;
 	bool Held;
-	//0 = not sideways, 1 = sideways rotated 90° clockwise, 2 = sideways rotated 90° counterclockwise
+	//0 = not sideways, 1 = sideways rotated 90ï¿½ clockwise, 2 = sideways rotated 90ï¿½ counterclockwise
 	int Sideways;
 
 	double delayTime;
@@ -1718,6 +1720,8 @@ public:
 	PanelSwitchItem* GetSwitch(char *name);
 	void SaveState(FILEHANDLE scn);
 	void LoadState(FILEHANDLE scn);
+	void GetStates(std::vector<std::pair<std::string, int>> &states) const;
+	void ApplyStates(const std::vector<std::pair<std::string, int>> &states);
 
 protected:
 	PanelSwitchItem *switchList;

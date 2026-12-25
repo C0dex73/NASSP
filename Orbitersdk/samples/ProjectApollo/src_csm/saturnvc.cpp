@@ -1765,6 +1765,21 @@ void Saturn::RegisterActiveAreas() {
 // --------------------------------------------------------------
 bool Saturn::clbkVCMouseEvent (int id, int event, VECTOR3 &p)
 {
+	nasspmp::Trace("VC_MOUSE id=%d event=%d echo=%d", id, event, MP_IsClientEchoingInput() ? 1 : 0);
+	// Forward the raw event to the host and also apply it locally so spring-loaded
+	// animation and local checklist auto-completion see the transient states.
+	if (!mpInMouseDispatch) {
+		MP_SendVcMouse(id, event, p);
+	}
+	const bool wasDispatching = mpInMouseDispatch;
+	mpInMouseDispatch = true;
+	const bool ret = clbkVCMouseEvent_Impl(id, event, p);
+	mpInMouseDispatch = wasDispatching;
+	return ret;
+}
+
+bool Saturn::clbkVCMouseEvent_Impl (int id, int event, VECTOR3 &p)
+{
 	TRACESETUP("Saturn::clbkVCMouseEvent");
 	switch (id) {
 
@@ -5195,7 +5210,7 @@ void Saturn::DefineVCAnimations()
 	MainPanelVC.AddSwitch(&ORDEALAltSetRotary, AID_VC_ORDEAL_ROT);
 	ORDEALAltSetRotary.SetReference(ORDEAL_RotLocation, P13_ROT_AXIS);
 	ORDEALAltSetRotary.DefineMeshGroup(VC_GRP_ORDEAL_Rot);
-	ORDEALAltSetRotary.SetInitialAnimState(133.0 / 285.0); //133° from 10 NM to 150 NM, 285° total range
+	ORDEALAltSetRotary.SetInitialAnimState(133.0 / 285.0); //133ï¿½ from 10 NM to 150 NM, 285ï¿½ total range
 
 	// Panel 15
 
