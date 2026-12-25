@@ -1327,6 +1327,10 @@ public:
 	void MP_SendSimpleAction(uint16_t action);
 	void MP_ApplyIncoming();
 	void MP_SendPhysicsAndTime();
+	void MP_SendTimeAccSync();
+	void MP_ApplyTimeAccSync(nasspmp::Buffer &buf);
+	void MP_ApplyTimeState(double missionTime, double timeAcc);
+	void MP_ReconcileMissionTime(double hostMissionTime, double timeAcc);
 	void MP_SendCueCardState();
 	void MP_ApplyCueCardState(nasspmp::Buffer &buf);
 	bool MP_ApplyCommand(nasspmp::MsgType type, nasspmp::Buffer &buf);
@@ -1345,11 +1349,15 @@ public:
 	uint64_t mpLastPhysMs = 0;
 	uint64_t mpLastVisualMs = 0;
 	uint64_t mpLastDirtyCheckMs = 0;
+	uint64_t mpLastTimeAccMs = 0;
+	double mpLastSentTimeAcc = 1.0;
+	double mpLastSentMissionTime = 0.0;
 	bool mpStarted = false;
 	bool mpWasSynced = false;
 	bool mpVisualDirty = true;
 	bool mpLastArrows = false;
 	bool mpInMouseDispatch = false;
+	bool mpHoldMissionTime = false;
 	int mpReplayPanelId = -1;
 	int mpReplayWideScreen = -1;
 	void DoMeshAnimation(AnimState &, UINT &, double, double);

@@ -65,6 +65,7 @@ enum class MsgType : uint16_t {
 	PhysicsSync = 201,
 	CueCardSync = 202,      // cue card states, arrows and 2D panel overlay flags
 	PauseSync = 203,        // immediate pause/resume notification (works while paused)
+	TimeAccSync = 204,      // immediate time acceleration and authoritative mission time
 };
 
 enum class SimpleAction : uint16_t {

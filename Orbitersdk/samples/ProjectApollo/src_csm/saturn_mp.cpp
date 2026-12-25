@@ -331,6 +331,84 @@ void Saturn::MP_SendPhysicsAndTime() {
 			(paused != 0) ? 1 : 0, timeAcc, mjd, rbodyName.c_str());
 	}
 	m.Send(b, MsgType::PhysicsSync);
+	mpLastSentTimeAcc = timeAcc;
+	mpLastSentMissionTime = MissionTime;
+}
+
+// Immediate host->client time acceleration and mission time notification.
+// Mirrors PauseSync so warp changes don't have to wait for the 100ms PhysicsSync.
+void Saturn::MP_SendTimeAccSync() {
+	auto &m = nasspmp::Manager::Instance();
+	if (!MP_IsHostSynced()) return;
+
+	const double timeAcc = oapiGetTimeAcceleration();
+	const bool accChanged = fabs(timeAcc - mpLastSentTimeAcc) > 1e-6;
+	const bool missionTimeBack = MissionTime < mpLastSentMissionTime - 1e-6;
+	if (!accChanged && !missionTimeBack) return;
+	if (!missionTimeBack && nasspmp::NowMs() - mpLastTimeAccMs < 20) return;
+
+	mpLastTimeAccMs = nasspmp::NowMs();
+	mpLastSentTimeAcc = timeAcc;
+	mpLastSentMissionTime = MissionTime;
+
+	Buffer b;
+	b.writeDouble(MissionTime);
+	b.writeDouble(timeAcc);
+	if (m.IsDebug()) {
+		nasspmp::Trace("TIMEACC_SEND timeAcc=%g missionTime=%.3f", timeAcc, MissionTime);
+	}
+	m.Send(b, MsgType::TimeAccSync);
+}
+
+void Saturn::MP_ApplyTimeAccSync(Buffer &b) {
+	double missionTime = 0, timeAcc = 1;
+	if (!b.readDouble(missionTime) || !b.readDouble(timeAcc)) return;
+	MP_ApplyTimeState(missionTime, timeAcc);
+}
+
+void Saturn::MP_ApplyTimeState(double missionTime, double timeAcc) {
+	if (timeAcc > 0 && fabs(oapiGetTimeAcceleration() - timeAcc) > 1e-6) {
+		oapiSetTimeAcceleration(timeAcc);
+	}
+	MP_ReconcileMissionTime(missionTime, timeAcc);
+}
+
+// Keep the client's MissionTime aligned with the host without ever stepping it
+// backwards on normal latency jitter (which would break timedSounds and
+// ChecklistController::lastMissionTime). SimulatedTime stays monotonic.
+void Saturn::MP_ReconcileMissionTime(double hostMissionTime, double timeAcc) {
+	const double drift = hostMissionTime - MissionTime;
+	const double tol = std::max(0.25, timeAcc * 0.1);
+	const double snapThreshold = (MissionTime < -186.0) ? 1.0 : 10.0;
+	const char *action = "none";
+
+	if (drift > tol) {
+		// Client is behind: snap forward with a small one-way-latency lead.
+		const double delta = drift + timeAcc * 0.02;
+		MissionTime += delta;
+		SimulatedTime += delta;
+		mpHoldMissionTime = false;
+		action = "forward";
+	} else if (drift < -tol) {
+		if (drift < -snapThreshold) {
+			// Deliberate host countdown delay or major desync: allow a backward snap.
+			MissionTime = hostMissionTime;
+			mpHoldMissionTime = false;
+			action = "snap_back";
+		} else {
+			// Never step backwards on minor lead: pause local increments until the
+			// host catches up.
+			mpHoldMissionTime = true;
+			action = "hold";
+		}
+	} else if (mpHoldMissionTime) {
+		mpHoldMissionTime = false;
+	}
+
+	if (nasspmp::Manager::Instance().IsDebug() && strcmp(action, "none") != 0) {
+		nasspmp::Trace("TIMEACC timeAcc=%g missionTime=%.3f drift=%.3f action=%s",
+			timeAcc, MissionTime, drift, action);
+	}
 }
 
 static void ApplyPhysicsSync(Saturn *sat, Buffer &b) {
@@ -362,7 +440,7 @@ static void ApplyPhysicsSync(Saturn *sat, Buffer &b) {
 
 	// Time and pause synchronization.
 	if (oapiGetPause() != (paused != 0)) oapiSetPause(paused != 0);
-	if (timeAcc > 0 && fabs(oapiGetTimeAcceleration() - timeAcc) > 1e-6) oapiSetTimeAcceleration(timeAcc);
+	sat->MP_ApplyTimeState(missionTime, timeAcc);
 	if (fabs(oapiGetSimMJD() - mjd) > 1e-7) oapiSetSimMJD(mjd, 0);
 
 	VESSELSTATUS2 vs{};
@@ -381,7 +459,6 @@ static void ApplyPhysicsSync(Saturn *sat, Buffer &b) {
 	vs.base = hBase;
 	sat->DefSetStateEx(&vs);
 	sat->SetAngularVel(av);
-	(void)missionTime;
 	(void)svStage;
 }
 
@@ -474,6 +551,8 @@ void Saturn::MP_ApplyIncoming() {
 				if (m.IsDebug()) nasspmp::Trace("PAUSE_APPLY paused=%d", paused ? 1 : 0);
 				oapiSetPause(paused);
 			}
+		} else if (m.IsClient() && type == MsgType::TimeAccSync) {
+			MP_ApplyTimeAccSync(payload);
 		} else if (m.IsHost()) {
 			MP_ApplyCommand(type, payload);
 		}
@@ -502,8 +581,11 @@ void Saturn::MP_PollAndSync(double simt, double simdt) {
 		mpLastArrows = ViewCueCardArrows;
 		mpLastPhysMs = 0;
 		mpLastVisualMs = 0;
+		mpLastTimeAccMs = 0;
+		mpLastSentTimeAcc = -1.0;
 	} else if (!m.IsSynced() && mpWasSynced) {
 		mpWasSynced = false;
+		mpHoldMissionTime = false;
 	}
 
 	if (m.IsHost() && m.IsSynced()) {
@@ -511,6 +593,7 @@ void Saturn::MP_PollAndSync(double simt, double simdt) {
 			mpLastPhysMs = now;
 			MP_SendPhysicsAndTime();
 		}
+		MP_SendTimeAccSync();
 		if (ViewCueCardArrows != mpLastArrows) {
 			mpLastArrows = ViewCueCardArrows;
 			mpVisualDirty = true;

@@ -3305,7 +3305,9 @@ void Saturn::GenericTimestep(double simt, double simdt, double mjd)
 	//
 
 	SimulatedTime += simdt;
-	MissionTime += simdt;
+	// On a synced client, hold local increments briefly if MissionTime is ahead of
+	// the host so reconciliation stays monotonic.
+	if (!mpHoldMissionTime) MissionTime += simdt;
 
 	//
 	// Panel flash counter.
