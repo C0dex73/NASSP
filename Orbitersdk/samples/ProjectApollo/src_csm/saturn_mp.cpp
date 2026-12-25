@@ -378,7 +378,8 @@ void Saturn::MP_ApplyTimeState(double missionTime, double timeAcc) {
 // ChecklistController::lastMissionTime). SimulatedTime stays monotonic.
 void Saturn::MP_ReconcileMissionTime(double hostMissionTime, double timeAcc) {
 	const double drift = hostMissionTime - MissionTime;
-	const double tol = std::max(0.25, timeAcc * 0.1);
+	const double timeAccTol = timeAcc * 0.1;
+	const double tol = timeAccTol > 0.25 ? timeAccTol : 0.25;
 	const double snapThreshold = (MissionTime < -186.0) ? 1.0 : 10.0;
 	const char *action = "none";
 
