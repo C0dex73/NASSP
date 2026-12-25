@@ -1332,7 +1332,7 @@ public:
 	bool MP_ApplyCommand(nasspmp::MsgType type, nasspmp::Buffer &buf);
 	bool MP_IsClientSynced() const;
 	bool MP_IsHostSynced() const;
-	bool MP_ShouldBlockLocalInput() const;
+	bool MP_IsClientEchoingInput() const;
 	bool MP_TrySendSemanticKey(DWORD key, bool down, char* kstate);
 	std::string MP_StatusLine() const;
 	uint32_t MP_ScenarioHash() const;
@@ -1349,6 +1349,7 @@ public:
 	bool mpWasSynced = false;
 	bool mpVisualDirty = true;
 	bool mpLastArrows = false;
+	bool mpInMouseDispatch = false;
 	int mpReplayPanelId = -1;
 	int mpReplayWideScreen = -1;
 	void DoMeshAnimation(AnimState &, UINT &, double, double);

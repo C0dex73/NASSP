@@ -3592,7 +3592,7 @@ DLLCLBK void ExitModule(HINSTANCE hDll) {
 
 bool Saturn::clbkPanelMouseEvent (int id, int event, int mx, int my)
 {
-	nasspmp::Trace("PANEL_MOUSE id=%d event=%d mx=%d my=%d block=%d", id, event, mx, my, MP_ShouldBlockLocalInput() ? 1 : 0);
+	nasspmp::Trace("PANEL_MOUSE id=%d event=%d mx=%d my=%d echo=%d", id, event, mx, my, MP_IsClientEchoingInput() ? 1 : 0);
 	// MFD selections/buttons and camera-panel switches are local to each client.
 	switch (id) {
 	case AID_MFDMAINLEFT:
@@ -3612,11 +3612,20 @@ bool Saturn::clbkPanelMouseEvent (int id, int event, int mx, int my)
 		break;
 	}
 
-	if (MP_ShouldBlockLocalInput()) {
+	// On a synced client, forward the raw event to the host and also apply it
+	// locally: transient states of spring-loaded/push buttons drive both the
+	// local panel animation and the local checklist auto-completion, while the
+	// host remains authoritative via PhysicsSync/CueCardSync.
+	// Only the outermost call sends, so nested forwarding (e.g. optics cover ->
+	// optics DSKY in clbkPanelMouseEvent_Impl) isn't transmitted twice.
+	if (!mpInMouseDispatch) {
 		MP_SendPanelMouse(id, event, mx, my);
-		return true;
 	}
-	return clbkPanelMouseEvent_Impl(id, event, mx, my);
+	const bool wasDispatching = mpInMouseDispatch;
+	mpInMouseDispatch = true;
+	const bool ret = clbkPanelMouseEvent_Impl(id, event, mx, my);
+	mpInMouseDispatch = wasDispatching;
+	return ret;
 }
 
 bool Saturn::clbkPanelMouseEvent_Impl (int id, int event, int mx, int my)

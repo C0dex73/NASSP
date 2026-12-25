@@ -104,7 +104,7 @@ bool Saturn::MP_IsHostSynced() const {
 	return m.IsEnabled() && m.IsHost() && m.IsSynced();
 }
 
-bool Saturn::MP_ShouldBlockLocalInput() const {
+bool Saturn::MP_IsClientEchoingInput() const {
 	return MP_IsClientSynced();
 }
 
@@ -635,7 +635,10 @@ bool Saturn::MP_TrySendSemanticKey(DWORD key, bool down, char *kstate) {
 
 	// Cue card arrow visibility is synced host->client.
 	if (km.Match(NK_TOGGLE_CUECARDS, key, kstate)) {
-		if (down) MP_SendSimpleAction((uint16_t)SimpleAction::CueCardArrowsToggle);
+		if (down) {
+			MP_SendSimpleAction((uint16_t)SimpleAction::CueCardArrowsToggle);
+			MP_HandleSimpleAction((uint16_t)SimpleAction::CueCardArrowsToggle);
+		}
 		return true;
 	}
 
@@ -648,6 +651,9 @@ bool Saturn::MP_TrySendSemanticKey(DWORD key, bool down, char *kstate) {
 	b.writeI32((int32_t)action);
 	b.writeBool(down);
 	nasspmp::Manager::Instance().Send(b, MsgType::CmdDskyKey);
+	// Apply locally as well so DSKY key visuals and client-side automatic
+	// checklists see the keypress without waiting for host state sync.
+	MP_HandleSemanticKeyAction(action, down);
 	return true;
 }
 

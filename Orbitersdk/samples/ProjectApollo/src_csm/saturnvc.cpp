@@ -1765,12 +1765,17 @@ void Saturn::RegisterActiveAreas() {
 // --------------------------------------------------------------
 bool Saturn::clbkVCMouseEvent (int id, int event, VECTOR3 &p)
 {
-	nasspmp::Trace("VC_MOUSE id=%d event=%d block=%d", id, event, MP_ShouldBlockLocalInput() ? 1 : 0);
-	if (MP_ShouldBlockLocalInput()) {
+	nasspmp::Trace("VC_MOUSE id=%d event=%d echo=%d", id, event, MP_IsClientEchoingInput() ? 1 : 0);
+	// Forward the raw event to the host and also apply it locally so spring-loaded
+	// animation and local checklist auto-completion see the transient states.
+	if (!mpInMouseDispatch) {
 		MP_SendVcMouse(id, event, p);
-		return true;
 	}
-	return clbkVCMouseEvent_Impl(id, event, p);
+	const bool wasDispatching = mpInMouseDispatch;
+	mpInMouseDispatch = true;
+	const bool ret = clbkVCMouseEvent_Impl(id, event, p);
+	mpInMouseDispatch = wasDispatching;
+	return ret;
 }
 
 bool Saturn::clbkVCMouseEvent_Impl (int id, int event, VECTOR3 &p)
